@@ -76,6 +76,7 @@ fun WorkoutScreen(
     sim: SimRowerSource?,
     compact: Boolean,
     onCompactChange: (Boolean) -> Unit,
+    onSaveSettings: (smoothing: Double, battery: Double) -> Unit,
     onDone: () -> Unit,
 ) {
     var view by remember { mutableStateOf(runner.view()) }
@@ -87,11 +88,16 @@ fun WorkoutScreen(
     DisposableEffect(audio) { onDispose { audio.release() } }
     val settings = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     var volume by remember { mutableStateOf(settings.getFloat("volume", 0.7f)) }
-    var volumeOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(volume) {
-        audio.volume = volume
-        settings.edit().putFloat("volume", volume).apply()
+    var muted by remember { mutableStateOf(settings.getBoolean("muted", false)) }
+    LaunchedEffect(volume, muted) {
+        audio.volume = if (muted) 0f else volume
+        settings.edit().putFloat("volume", volume).putBoolean("muted", muted).apply()
     }
+    // Settings change this workout's judging; saving keeps them on the profile too.
+    var smoothing by remember { mutableStateOf(runner.effort.window) }
+    var battery by remember { mutableStateOf(runner.effort.capacity) }
+    var saved by remember { mutableStateOf(true) }
+    var settingsOpen by remember { mutableStateOf(false) }
     val gate = remember { CueGate() }
     var paused by remember { mutableStateOf(false) }
     // Coming out of a pause counts down first, still frozen, so you can get back on the handle.
@@ -103,6 +109,7 @@ fun WorkoutScreen(
     // Leaving fades to the stats rather than cutting.
     var fade by remember { mutableStateOf(0f) }
     fun resume() {
+        settingsOpen = false
         if (paused && resumeIn == null) resumeIn = RESUME_COUNTDOWN
     }
     fun pause() {
@@ -118,10 +125,11 @@ fun WorkoutScreen(
                 "end" -> runner.finish()
                 "compact" -> onCompactChange(true)
                 "full" -> onCompactChange(false)
-                "mute" -> volume = 0f
-                "unmute" -> volume = 0.7f
+                "mute" -> muted = true
+                "unmute" -> muted = false
+                "settings" -> { settingsOpen = true; pause() }
                 else -> when {
-                    it.startsWith("volume ") -> it.substringAfter(' ').toFloatOrNull()?.let { v -> volume = (v / 100).coerceIn(0f, 1f) }
+                    it.startsWith("volume ") -> it.substringAfter(' ').toFloatOrNull()?.let { v -> volume = (v / 100).coerceIn(0f, 1f); muted = false }
                     it.startsWith("eat ") -> CaveGame.Food.entries.firstOrNull { f -> f.name.equals(it.substringAfter(' '), ignoreCase = true) }?.let(game::treat)
                 }
             }
@@ -206,32 +214,19 @@ fun WorkoutScreen(
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Deep)) {
             if (compact) CompactOverlay(view, onExpand = { onCompactChange(false) })
-            Box(Modifier.fillMaxWidth().height(64.dp).background(Ice).padding(horizontal = 24.dp)) {
-                Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.Bottom) {
-                    Text(runner.profile.name, color = Deep, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    if (sim != null) Text("  simulated", color = Deep.copy(alpha = 0.55f), fontSize = 18.sp)
-                }
-                Score(game, { frame.longValue }, Modifier.align(Alignment.Center))
-                Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val waiting = paused && resumeIn == null
-                    Box {
-                        Button(
-                            { volumeOpen = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = Deep, contentColor = Ink),
-                        ) { Text(if (volume > 0f) "Volume ${(volume * 100).roundToInt()}%" else "Sound off", fontSize = 18.sp) }
-                        DropdownMenu(volumeOpen, { volumeOpen = false }) {
-                            Row(Modifier.padding(horizontal = 16.dp).width(320.dp), verticalAlignment = Alignment.CenterVertically) {
-                                TextButton({ volume = if (volume > 0f) 0f else 0.7f }) { Text(if (volume > 0f) "Mute" else "Unmute") }
-                                Slider(volume, { volume = it }, Modifier.weight(1f))
-                            }
-                        }
-                    }
-                    if (view.phase != Phase.DONE) Button({ if (waiting) resume() else pause() }) { Text(if (waiting) "Resume" else "Pause", fontSize = 18.sp) }
-                    Button(
-                        { Log.i(NAV, "End"); runner.finish() },
-                        colors = ButtonDefaults.buttonColors(containerColor = Deep, contentColor = Ink),
-                    ) { Text("End", fontSize = 18.sp) }
-                }
+            val waiting = paused && resumeIn == null
+            GameBar(
+                IceBar, volume, muted, onVolume = { volume = it; muted = false }, onMute = { muted = !muted },
+                paused = waiting, onPause = ::pause, onResume = ::resume,
+                onSettings = { settingsOpen = true; pause() },
+                onEnd = { Log.i(NAV, "End"); runner.finish() },
+                canPause = view.phase != Phase.DONE,
+            ) {
+                Text(runner.profile.name, color = Deep, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                if (sim != null) Text("simulated", color = Deep.copy(alpha = 0.55f), fontSize = 18.sp)
+                Spacer(Modifier.weight(1f))
+                Score(game, { frame.longValue }, Modifier)
+                Spacer(Modifier.weight(1f))
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 GameScene(game, { frame.longValue }, target, Modifier.fillMaxSize(), upcoming) { cue, key ->
@@ -250,7 +245,18 @@ fun WorkoutScreen(
                     view.phase == Phase.REST || view.phase == Phase.READY -> PhaseCard(view, cardAt)
                     grace > 0 -> GraceCard(view, grace, cardAt)
                 }
-                if (paused && resumeIn == null) {
+                if (paused && resumeIn == null && settingsOpen) {
+                    Box(Modifier.fillMaxSize().background(Deep.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+                        SettingsPanel(
+                            smoothing, battery,
+                            onSmoothing = { smoothing = it; runner.effort.window = it; saved = false },
+                            onBattery = { battery = it; runner.effort.capacity = it; saved = false },
+                            saved = saved,
+                            onSave = { onSaveSettings(smoothing, battery); saved = true },
+                            onClose = { settingsOpen = false; resume() },
+                        )
+                    }
+                } else if (paused && resumeIn == null) {
                     Column(
                         Modifier.fillMaxSize().background(Deep.copy(alpha = 0.6f)).clickable { resume() },
                         verticalArrangement = Arrangement.Center,
@@ -373,7 +379,7 @@ private fun Score(game: CaveGame, frame: () -> Long, modifier: Modifier) {
 }
 
 /** Points the simulated rower at whatever the workout is asking for. */
-private fun steer(sim: SimRowerSource, runner: WorkoutRunner) {
+internal fun steer(sim: SimRowerSource, runner: WorkoutRunner) {
     val profile = runner.profile
     val piece = runner.piece
     when (runner.phase) {
@@ -496,10 +502,10 @@ private fun CompactOverlay(v: WorkoutView, onExpand: () -> Unit) {
 }
 
 @Composable
-private fun Label(text: String) = Text(text.uppercase(), color = InkMuted, fontSize = 16.sp, letterSpacing = 2.sp)
+internal fun Label(text: String) = Text(text.uppercase(), color = InkMuted, fontSize = 16.sp, letterSpacing = 2.sp)
 
 @Composable
-private fun Swatch(band: Band?) =
+internal fun Swatch(band: Band?) =
     Box(Modifier.size(22.dp).background(band?.color() ?: InkMuted, RoundedCornerShape(4.dp)))
 
 @Composable

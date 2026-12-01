@@ -28,7 +28,8 @@ command to `DebugCommands` when you need one; `giant whale` summons a
 big creature, which otherwise turns up only every few minutes, and `show urchin` fills the cave
 with one kind of smaller creature (`show buried` for the easter eggs in the ice and rock, `show
 off` to stop; `just do help` lists the kinds). `light 0.2` draws the deep without rowing there;
-`volume 50` sets the game's volume. Screenshot only to look at the UI itself.
+`volume 50` sets the game's volume. `watch steady 30` starts rowing to a video, `idle` stops the
+simulated rower (`idle off` starts it again), to see the video wait for you. Screenshot only to look at the UI itself.
 `adb shell input tap X Y` works as a last resort; the screen is 1920×1080.
 
 ## Architecture
@@ -37,11 +38,13 @@ off` to stop; `just do help` lists the kinds). `light 0.2` draws the deep withou
 
 | Package | Responsibility |
 |---|---|
+| (root) | `RowerHub` holds the rower and its source for the whole process, so they outlive the activity while a video plays |
 | `sensor` | `S4Link` (USB serial), `Rower` (turns S4 lines into metrics), `RowerSources` (USB with reconnect watchdog; simulated rower) |
 | `model` | Bands, profiles (and their storage), workouts and the built-in library, rowing math |
-| `workout` | `WorkoutRunner`: steps through pieces and rests, time in band, forecasting; `BandTracker` |
+| `workout` | `WorkoutRunner`: steps through pieces and rests, time in band, forecasting; `BandTracker`; `Effort`, the power judge all three games and the meter share (instant and averaged power, the battery); `AutoPause` |
 | `game` | `CaveGame`: the cave game's logic, no drawing, including its terrain; `Sightings`: which giant passes when; `Synth`: the game's sounds, made from sine waves and noise; `CueGate` |
 | `bob` | Sudo Ergo Es. Pure: `TokenEconomy`, `WakePlanner`, `Terminal` (Claude Code–style output as VT100 bytes), `Challenge`, `Pace`, `Prompts` (Bob's system prompts, markdown in `src/main/resources/bob`), and Escape's simulated computer (`Machine`, `World`, `Shell`, `Commands`). Android: `BobAgent` (the Claude agent loop via the Anthropic Java SDK), `Voice` (text-to-speech that the typing follows; its rate controller `VoicePacing` is pure) and `BobTools` (bash on the machine, notebook, challenges, pace, server-side code execution and web tools) |
+| `watch` | Row to a video: `WatchService`, a foreground service that runs the workout while a video app is in front, pauses and plays it with media keys (the decision is `workout.AutoPause`, which is pure) and draws `ui.WatchOverlay` over it |
 | `ui` | Compose screens: games and modes (`GameScreens`), Tux Row 2D (`WorkoutScreen`, `GameScene` draws `CaveGame`; the creatures are in `CaveLife`, `CaveFloor`, `CaveWater` and `CaveGiants`, the easter eggs in `CaveBuried`; `GameAudio` plays `Synth`'s sounds), Sudo Ergo Es (`BobScreen`, `TerminalScreen` draws Termux's emulator) |
 
 Keep `model`, `workout`, `game` and `Rower` free of Android framework calls so they stay

@@ -94,7 +94,8 @@ class WorkoutRunner(val workout: Workout, val profile: Profile) {
     /** While paused the clock stops, and anything rowed (or coasted) doesn't count. */
     var paused = false
 
-    private val tracker = BandTracker(profile)
+    /** Your power and the battery, judged against the piece's band; the games and the meter read it. */
+    val effort = Effort(profile, profile.smoothing)
     private var seenStrokes = -1
     private var startDistance = 0.0
     private var pieceStartDistance = 0.0
@@ -105,6 +106,8 @@ class WorkoutRunner(val workout: Workout, val profile: Profile) {
     val piece: Piece? get() = workout.pieces.getOrNull(index)
 
     fun update(dt: Double, s: RowerSnapshot) {
+        // Even paused, so the meter keeps showing what you're doing.
+        effort.update(dt, s.smoothWatts, target, phase == Phase.WORK)
         if (paused) {
             last?.let {
                 val coasted = s.distance - it.distance
@@ -116,7 +119,6 @@ class WorkoutRunner(val workout: Workout, val profile: Profile) {
             return
         }
         last = s
-        tracker.update(s.watts)
         val stroke = seenStrokes >= 0 && s.strokes > seenStrokes
         seenStrokes = s.strokes
 
@@ -176,7 +178,7 @@ class WorkoutRunner(val workout: Workout, val profile: Profile) {
 
     fun onTarget(piece: Piece, s: RowerSnapshot): Boolean {
         val band = piece.band ?: return false
-        if (tracker.band != band) return false
+        if (effort.band != band) return false
         val rate = piece.rate ?: return true
         return s.spm.roundToInt() in rate
     }
@@ -276,7 +278,7 @@ class WorkoutRunner(val workout: Workout, val profile: Profile) {
             speed = s.speed,
             watts = s.watts,
             spm = s.spm,
-            band = tracker.band,
+            band = effort.band,
             onTarget = p != null && phase == Phase.WORK && onTarget(p, s),
             pieceInBand = r?.inBandShare,
         )

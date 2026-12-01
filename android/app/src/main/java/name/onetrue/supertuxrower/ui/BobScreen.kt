@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -52,6 +54,8 @@ import name.onetrue.supertuxrower.bob.BobMode
 import name.onetrue.supertuxrower.bob.Pace
 import name.onetrue.supertuxrower.bob.Terminal
 import name.onetrue.supertuxrower.model.Band
+import name.onetrue.supertuxrower.model.Profile
+import name.onetrue.supertuxrower.workout.Effort
 import name.onetrue.supertuxrower.model.formatClock
 import name.onetrue.supertuxrower.model.formatSplit
 import name.onetrue.supertuxrower.model.penguinName
@@ -70,18 +74,30 @@ private val Mono = TextStyle(fontFamily = FontFamily.Monospace)
  * When he's gone, his last words stay up until you switch on a new copy or leave.
  */
 @Composable
-fun BobScreen(rower: Rower, sim: SimRowerSource?, mode: BobMode, twoKWatts: Double, onDone: () -> Unit) {
+fun BobScreen(
+    rower: Rower, sim: SimRowerSource?, mode: BobMode, profile: Profile,
+    onSaveSettings: (smoothing: Double, battery: Double) -> Unit, onDone: () -> Unit,
+) {
     val context = LocalContext.current
+    val twoKWatts = profile.twoKWatts
     val terminal = remember { Terminal() }
     val screen = remember { TerminalScreen(TEXT_PX, Screen.toArgb(), Amber.toArgb()) }
-    var bob by remember { mutableStateOf(BobAgent(context, mode, sim != null, terminal, twoKWatts)) }
+    val effort = remember { Effort(profile, profile.smoothing) }
+    var smoothing by remember { mutableStateOf(profile.smoothing) }
+    var battery by remember { mutableStateOf(profile.battery) }
+    var saved by remember { mutableStateOf(true) }
+    var settingsOpen by remember { mutableStateOf(false) }
+    // Paused, Bob is frozen: no upkeep, no earning, no typing. A call already out still comes back.
+    var paused by remember { mutableStateOf(false) }
+    val volume = remember { SystemVolume(context) }
+    var bob by remember { mutableStateOf(BobAgent(context, mode, sim != null, terminal, twoKWatts, effort)) }
     var frame by remember { mutableLongStateOf(0L) }
     DisposableEffect(Unit) { onDispose { bob.close() } }
 
     fun restart() {
         bob.close()
         terminal.show(Terminal.Kind.EVENT, "Switching on a new copy of Bob")
-        bob = BobAgent(context, mode, sim != null, terminal, twoKWatts)
+        bob = BobAgent(context, mode, sim != null, terminal, twoKWatts, effort)
     }
 
     LaunchedEffect(Unit) {
@@ -105,9 +121,11 @@ fun BobScreen(rower: Rower, sim: SimRowerSource?, mode: BobMode, twoKWatts: Doub
                     terminal.show(Terminal.Kind.EVENT, if (s.moving) "Rowing" else "Stopped rowing")
                 }
                 wasMoving = s.moving
-                bob.tick(dt, clock, s)
-                terminal.status(if (bob.state == BobAgent.State.THINKING) "✻ Thinking ${bob.pace.thinking}…" else null)
-                screen.feed(terminal.advance(dt, baseRate = TYPING_AT_REST + TYPING_PER_MPS * s.liveSpeed))
+                if (!paused) {
+                    bob.tick(dt, clock, s)
+                    terminal.status(if (bob.state == BobAgent.State.THINKING) "✻ Thinking ${bob.pace.thinking}…" else null)
+                    screen.feed(terminal.advance(dt, baseRate = TYPING_AT_REST + TYPING_PER_MPS * s.liveSpeed))
+                }
                 frame++
             }
         }
@@ -116,7 +134,22 @@ fun BobScreen(rower: Rower, sim: SimRowerSource?, mode: BobMode, twoKWatts: Doub
     frame // Recompose every frame: the terminal types and the bulb glows continuously.
     val s = rower.snapshot()
 
-    Row(Modifier.fillMaxSize().background(Screen).padding(24.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+    Column(Modifier.fillMaxSize().background(Screen)) {
+    GameBar(
+        DarkBar, volume.level, volume.muted, onVolume = volume::set, onMute = volume::toggleMute,
+        paused = paused, onPause = { paused = true }, onResume = { paused = false; settingsOpen = false },
+        onSettings = { settingsOpen = true; paused = true },
+        onEnd = { if (bob.over) onDone() else bob.switchOff() },
+        canPause = !bob.over,
+        endLabel = if (bob.over) "Done" else "End",
+    ) {
+        Text(profile.name, color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Sudo Ergo Es · ${mode.title}", color = InkMuted, fontSize = 18.sp)
+        if (sim != null) Text("simulated", color = InkMuted, fontSize = 18.sp)
+        Spacer(Modifier.weight(1f))
+    }
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+    Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         // The terminal.
         Column(Modifier.weight(1f).fillMaxHeight().border(1.dp, Color(0xFF2A2F3A), RoundedCornerShape(8.dp)).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -169,13 +202,10 @@ fun BobScreen(rower: Rower, sim: SimRowerSource?, mode: BobMode, twoKWatts: Doub
             }
         }
 
-        PaceGauge(Band.position(s.smoothWatts / twoKWatts).toFloat(), bob.pace, bob.thinking, Modifier.width(150.dp).fillMaxHeight())
+        PaceGauge(effort, frame / 60.0, bob.pace, bob.thinking, Modifier.width(150.dp).fillMaxHeight())
 
         // The side panel: his balance, your work, and what he's asked of you.
         Column(Modifier.width(360.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                if (!bob.over) OutlinedButton(bob::switchOff) { Text("End") }
-            }
             val economy = bob.economy
             val brightness = (economy.balance / FULL_BULB).toFloat().coerceIn(0f, 1f)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -198,7 +228,7 @@ fun BobScreen(rower: Rower, sim: SimRowerSource?, mode: BobMode, twoKWatts: Doub
                 Text("${pace.title} · ${w.first}–${w.last} W", style = numbers(24, color = Ink))
                 Text("✻ Thinking ${bob.thinking.thinking} (${bob.thinking.title})", color = bob.thinking.band.color(), fontSize = 17.sp)
                 Text(
-                    if (bob.onPace) "On pace: tokens ×${bob.economy.onPaceBonus}" else "Row in the band: tokens ×${bob.economy.onPaceBonus}",
+                    if (bob.onPace) "On pace: tokens ×${bob.economy.onPaceBonus} while the battery lasts" else "Row in the band to charge it: tokens ×${bob.economy.onPaceBonus}",
                     color = if (bob.onPace) Ink else InkMuted, fontSize = 16.sp, fontWeight = if (bob.onPace) FontWeight.Bold else FontWeight.Normal,
                 )
             }
@@ -223,14 +253,39 @@ fun BobScreen(rower: Rower, sim: SimRowerSource?, mode: BobMode, twoKWatts: Doub
             }
         }
     }
+    if (paused) {
+        Box(Modifier.fillMaxSize().background(Screen.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
+            if (settingsOpen) {
+                SettingsPanel(
+                    smoothing, battery,
+                    onSmoothing = { smoothing = it; effort.window = it; saved = false },
+                    onBattery = { battery = it; effort.capacity = it; saved = false },
+                    saved = saved,
+                    onSave = { onSaveSettings(smoothing, battery); saved = true },
+                    onClose = { settingsOpen = false; paused = false },
+                )
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Text("Paused", style = MaterialTheme.typography.displayMedium, color = Ink)
+                    Text("Bob is frozen until you resume.", color = InkMuted, fontSize = 20.sp)
+                    Button({ paused = false }) { Text("Resume", fontSize = 24.sp) }
+                }
+            }
+        }
+    }
+    }
+    }
 }
 
 /** The bands as a ladder, like Tux Row 2D's: the one Bob asked for lit, and ✻ where he's thinking. */
 @Composable
-private fun PaceGauge(position: Float, pace: Pace, thinking: Pace, modifier: Modifier) {
+private fun PaceGauge(effort: Effort, clock: Double, pace: Pace, thinking: Pace, modifier: Modifier) {
     val measurer = rememberTextMeasurer()
     Canvas(modifier.padding(vertical = 24.dp)) {
-        drawPowerGauge(position, pace.band, top = 0f, bottom = size.height, left = 0f, width = 34f)
+        drawPowerGauge(
+            effort.averagePosition.toFloat(), pace.band, top = 0f, bottom = size.height, left = 0f, width = 34f, clock = clock,
+            instant = effort.instantPosition.toFloat(), battery = effort.battery.toFloat(), flat = effort.flat,
+        )
         val bandHeight = size.height / Band.entries.size
         Band.entries.forEach { band ->
             val lit = band == pace.band

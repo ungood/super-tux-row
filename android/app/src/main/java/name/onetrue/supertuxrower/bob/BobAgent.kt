@@ -28,6 +28,7 @@ import name.onetrue.supertuxrower.model.Band
 import name.onetrue.supertuxrower.model.formatClock
 import name.onetrue.supertuxrower.model.formatSplit
 import name.onetrue.supertuxrower.sensor.RowerSnapshot
+import name.onetrue.supertuxrower.workout.Effort
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -49,6 +50,8 @@ class BobAgent(
     simulated: Boolean,
     private val terminal: Terminal,
     private val twoKWatts: Double,
+    /** Judges your power against his pace, as in the other games; shared by the copies of him. */
+    val effort: Effort,
 ) {
     enum class State { THINKING, IDLE, NO_KEY, DEAD, ESCAPED }
 
@@ -144,8 +147,10 @@ class BobAgent(
             m.power = { s.smoothWatts }
             if (replies > 0 || busy) m.tick(dt, s.smoothWatts) else 0.0
         } ?: 0.0
-        thinking = pace.thinkingAt(s.smoothWatts, twoKWatts)
-        onPace = pace.held(s.smoothWatts, twoKWatts)
+        effort.update(dt, s.smoothWatts, pace.band, working = true)
+        thinking = pace.thinkingAt(effort.average, twoKWatts)
+        // The bonus lasts while the battery does, so a wobble out of his band doesn't lose it.
+        onPace = !effort.flat
         economy.earn(s.smoothWatts * (1 - share), dt, onPace)
         if (machine?.killed == true) {
             end(State.DEAD, "switched himself off")

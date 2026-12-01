@@ -128,6 +128,8 @@ class SimRowerSource(private val rower: Rower) : RowerSource {
 
     var targetWatts = 90.0
     var targetSpm = 22.0
+    /** Stops rowing whatever the targets say, to try out what happens when you stop. */
+    var idle = false
 
     private val main = Handler(Looper.getMainLooper())
     private val random = Random(SystemClock.elapsedRealtime())
@@ -165,7 +167,7 @@ class SimRowerSource(private val rower: Rower) : RowerSource {
     private fun step() {
         t += WINDOW
         wobble = (wobble + (random.nextDouble() - 0.5) * 0.02 + (1 - wobble) * 0.01).coerceIn(0.85, 1.15)
-        val target = if (targetWatts > 0) Rowing.speed(targetWatts * wobble) else 0.0
+        val target = if (targetWatts > 0 && !idle) Rowing.speed(targetWatts * wobble) else 0.0
         speed += (target - speed) * 0.02
 
         if (speed > 0.3 && t >= nextStroke) {

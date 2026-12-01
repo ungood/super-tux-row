@@ -78,9 +78,9 @@ class CaveGameTest {
             game.update(dt, runner, s)
         }
         assertEquals(0, game.bonks)
-        // ...then stop.
+        // ...then stop: once the battery's gone, nothing holds him up.
         rower.watts = 0.0
-        repeat((8 / dt).toInt()) {
+        repeat((20 / dt).toInt()) {
             val s = rower.step(dt)
             runner.update(dt, s)
             game.update(dt, runner, s)
@@ -100,8 +100,14 @@ class CaveGameTest {
             runner.update(dt, s)
             game.update(dt, runner, s)
         }
-        // Launch power in a Drift piece: out of band, so no pull back to the middle.
+        // Launch power in a Drift piece, long enough to run the battery flat, so no pull back to the middle.
         rower.watts = testProfile.wattsFor(Band.AN)
+        var steps = 0
+        while (!runner.effort.flat && steps++ < 1000) {
+            val s = rower.step(dt)
+            runner.update(dt, s)
+            game.update(dt, runner, s)
+        }
         val before = game.y
         repeat((1 / dt).toInt()) {
             val s = rower.step(dt)
@@ -313,9 +319,9 @@ class CaveGameTest {
             runner.update(dt, s)
             game.update(dt, runner, s)
         }
-        // Stop rowing: he sinks, with no floor to hit.
+        // Stop rowing: once the battery's gone he sinks, with no floor to hit.
         rower.watts = 0.0
-        repeat((10 / dt).toInt()) {
+        repeat((25 / dt).toInt()) {
             val s = rower.step(dt)
             runner.update(dt, s)
             game.update(dt, runner, s)

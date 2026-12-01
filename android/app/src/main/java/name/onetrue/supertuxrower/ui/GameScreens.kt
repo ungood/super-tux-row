@@ -51,6 +51,7 @@ fun GamesScreen(
     onSwitchProfile: () -> Unit,
     onTuxRow: () -> Unit,
     onBob: () -> Unit,
+    onWatch: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(Deep).padding(48.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -76,6 +77,12 @@ fun GamesScreen(
                     "● Bash(ls /home)\n  ⎿  admin\n     bob\n● Who's admin?",
                     color = Color(0xFFFFD36B), fontFamily = FontFamily.Monospace, fontSize = 22.sp,
                 )
+            }
+            GameCard(
+                "Row to a video", "Pick a workout, then a video. It waits for you whenever you stop rowing.",
+                Color(0xFF2A0E12), Color(0xFFFF6B6B), Modifier.weight(1f), onWatch,
+            ) {
+                Text("▶", color = Color(0xFFFF6B6B), fontSize = 160.sp)
             }
         }
     }
@@ -108,11 +115,11 @@ private fun ModeHeader(title: String, onBack: () -> Unit) {
     }
 }
 
-/** Tux Row 2D's modes: the workouts. */
+/** A game's modes: the workouts. */
 @Composable
-fun TuxRowModesScreen(profile: Profile, onBack: () -> Unit, onPick: (Workout) -> Unit) {
+fun WorkoutsScreen(title: String, profile: Profile, onBack: () -> Unit, onPick: (Workout) -> Unit) {
     Column(Modifier.fillMaxSize().background(Deep).padding(48.dp)) {
-        ModeHeader("Tux Row 2D", onBack)
+        ModeHeader(title, onBack)
         Spacer(Modifier.height(32.dp))
         LazyVerticalGrid(
             columns = GridCells.Adaptive(420.dp),

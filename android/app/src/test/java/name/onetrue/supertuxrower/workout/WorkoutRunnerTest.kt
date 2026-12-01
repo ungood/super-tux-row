@@ -115,7 +115,8 @@ class WorkoutRunnerTest {
     fun `time in band counts only time in the target band`() {
         val runner = WorkoutRunner(intervals, testProfile)
         runner.row(FakeRower(watts = testProfile.wattsFor(Band.TR)), 12.6)
-        assertEquals(1.0, runner.results[0].inBandShare!!, 0.02)
+        // All but the moment it takes to get into the band.
+        assertEquals(1.0, runner.results[0].inBandShare!!, 0.12)
 
         val slow = WorkoutRunner(intervals, testProfile)
         slow.row(FakeRower(watts = testProfile.wattsFor(Band.UT2)), 12.6)

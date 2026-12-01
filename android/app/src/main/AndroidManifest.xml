@@ -6,6 +6,12 @@
     <!-- Sudo Ergo Es talks to the Claude API. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Rowing to a video: a foreground service keeps the rower connected while the video app is in
+         front, and the workout is drawn over it. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <!-- To find Android's launcher for the "Android" button (needed on Android 11+). -->
     <queries>
         <intent>
@@ -41,5 +47,9 @@
                 android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
                 android:resource="@xml/device_filter" />
         </activity>
+        <service
+            android:name=".watch.WatchService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
     </application>
 </manifest>

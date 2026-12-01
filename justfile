@@ -41,6 +41,8 @@ connect: _tablet
 [group('tablet')]
 install: _tablet build
     {{adb}} install -r {{apk}}
+    @# Rowing to a video draws the workout over the video app.
+    {{adb}} shell appops set {{package}} SYSTEM_ALERT_WINDOW allow
 
 # Install and start the app, on the rower if it's plugged in
 [group('tablet')]

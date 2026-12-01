@@ -40,6 +40,7 @@ import name.onetrue.supertuxrower.model.Band
 import name.onetrue.supertuxrower.model.Profile
 import name.onetrue.supertuxrower.model.StartingLevel
 import name.onetrue.supertuxrower.model.Steering
+import name.onetrue.supertuxrower.workout.Effort
 import name.onetrue.supertuxrower.model.formatClock
 import name.onetrue.supertuxrower.model.formatSplit
 import name.onetrue.supertuxrower.model.penguinName
@@ -110,7 +111,10 @@ fun ProfileEditor(initial: Profile?, onSave: (Profile) -> Unit, onDelete: (() ->
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var twoK by remember { mutableIntStateOf(initial?.twoKSeconds ?: StartingLevel.FIT.twoKSeconds) }
     var steering by remember { mutableStateOf(initial?.steering ?: Steering.STEADY) }
-    val preview = (initial ?: Profile(name = name, twoKSeconds = twoK)).copy(name = name, twoKSeconds = twoK, steering = steering)
+    var smoothing by remember { mutableStateOf(initial?.smoothing ?: Effort.DEFAULT_WINDOW) }
+    var battery by remember { mutableStateOf(initial?.battery ?: 5.0) }
+    val preview = (initial ?: Profile(name = name, twoKSeconds = twoK))
+        .copy(name = name, twoKSeconds = twoK, steering = steering, smoothing = smoothing, battery = battery)
 
     Row(Modifier.fillMaxSize().background(Deep).padding(48.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -145,7 +149,19 @@ fun ProfileEditor(initial: Profile?, onSave: (Profile) -> Unit, onDelete: (() ->
                 }
             }
             Text(
-                "Relaxed: Tux drifts slowly when you're off target, and near the band counts. Sharp: he answers every change.",
+                "Relaxed: Tux drifts slowly when you're off target. Sharp: he answers every change.",
+                color = InkMuted, style = MaterialTheme.typography.bodyMedium,
+            )
+
+            SmoothingSlider(smoothing, { smoothing = it }, Modifier.fillMaxWidth())
+            Text(
+                "How long your power is averaged to judge the band, in every game. Sharp is strict but quick; forgiving rides out a wobbly stroke. You can change it while rowing too.",
+                color = InkMuted, style = MaterialTheme.typography.bodyMedium,
+            )
+
+            DifficultySlider(battery, { battery = it }, Modifier.fillMaxWidth())
+            Text(
+                "The target band glows while you have charge and greys as you lose it. Out of the band the charge lasts this long; back in, it refills in twice that. A smaller battery is harder, but quicker to refill.",
                 color = InkMuted, style = MaterialTheme.typography.bodyMedium,
             )
 

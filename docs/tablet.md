@@ -102,3 +102,14 @@ Android 9 doesn't advertise its hostname over mDNS.
 **Security:** `ro.adb.secure=0`, so adbd accepts any client without key authorization. While
 TCP adb is on, anyone on the network can get a shell, and with `su`, root. Persisting it keeps
 that door open all the time, so only do it on a network you trust.
+
+## Video
+
+There's no Play Store, so YouTube comes from F-Droid: SmartTube (`app.smarttube.fdroid`) plays
+without ads, and "Row to a video" opens it. NewPipe Enhanced and NouTube are installed too.
+The system WebView is version 70 (2018) and can't be updated without Play, so YouTube's
+embedded player in a WebView isn't an option.
+
+The tablet has no volume buttons and SmartTube has no volume slider, so the video overlay has
+its own. Media volume was once found muted; `adb shell media volume --stream 3 --set 8` sets it.
+SmartTube answers media keys (`adb shell media dispatch pause`), which is how the app pauses it.

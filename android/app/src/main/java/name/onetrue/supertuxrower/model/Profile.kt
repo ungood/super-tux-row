@@ -12,6 +12,10 @@ data class Profile(
     val twoKSeconds: Int,
     val compactOverlay: Boolean = false,
     val steering: Steering = Steering.STEADY,
+    /** Seconds your power is averaged over to judge the band, from 3 (sharp) to 30 (forgiving); see `Effort`. */
+    val smoothing: Double = 10.0,
+    /** Difficulty: seconds out of the band that empty a full `Effort` battery, from 3 to 15. */
+    val battery: Double = 5.0,
 ) {
     val twoKWatts: Double get() = Rowing.watts(2000.0 / twoKSeconds)
 
@@ -25,13 +29,12 @@ data class Profile(
 
 /**
  * How Tux Row 2D steers: how strongly Tux answers being off your target power ([response], where
- * 1 is the full climb rate), and how far past the band's edges, as a fraction of 2k power, still
- * counts as in it ([margin]).
+ * 1 is the full climb rate). How long he's kept off the walls is the `Effort` battery's.
  */
-enum class Steering(val label: String, val response: Double, val margin: Double) {
-    RELAXED("Relaxed", 0.45, 0.05),
-    STEADY("Steady", 0.7, 0.025),
-    SHARP("Sharp", 1.0, 0.0),
+enum class Steering(val label: String, val response: Double) {
+    RELAXED("Relaxed", 0.45),
+    STEADY("Steady", 0.7),
+    SHARP("Sharp", 1.0),
 }
 
 enum class StartingLevel(val label: String, val twoKSeconds: Int) {
@@ -53,7 +56,10 @@ class ProfileStore(context: Context) {
         return (0 until array.length()).map { i ->
             val o = array.getJSONObject(i)
             val steering = Steering.entries.firstOrNull { it.name == o.optString("steering") } ?: Steering.STEADY
-            Profile(o.getString("id"), o.getString("name"), o.getInt("twoKSeconds"), o.optBoolean("compactOverlay"), steering)
+            Profile(
+                o.getString("id"), o.getString("name"), o.getInt("twoKSeconds"), o.optBoolean("compactOverlay"), steering,
+                o.optDouble("smoothing", 10.0), o.optDouble("battery", 5.0),
+            )
         }
     }
 
@@ -82,6 +88,8 @@ class ProfileStore(context: Context) {
                     .put("twoKSeconds", it.twoKSeconds)
                     .put("compactOverlay", it.compactOverlay)
                     .put("steering", it.steering.name)
+                    .put("smoothing", it.smoothing)
+                    .put("battery", it.battery)
             )
         }
         prefs.edit().putString(PROFILES, array.toString()).apply()

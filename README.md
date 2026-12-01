@@ -68,6 +68,24 @@ It has two modes:
 It needs an API key: put `ANTHROPIC_API_KEY` in `.env` and run `just set-api-key`. To hear him,
 install a text-to-speech engine on the tablet; see [docs/tablet.md](docs/tablet.md#text-to-speech).
 
+**Row to a video** runs a workout while you watch YouTube in
+[SmartTube](https://github.com/yuliskov/SmartTube), an ad-free player (or any app that opens
+YouTube links). A strip across the top of the video shows the workout, your split and rate, and
+media volume, since the tablet has no volume buttons; Tux Row 2D's power ladder runs down the
+left. The video plays while the power meter's battery has charge (below), and rests leave it
+playing. Stop rowing and the workout clock waits for your next pull too. The overlay needs
+permission to draw over other apps, which `just install` grants.
+
+**The power meter** is the same in all three games. A small pointer follows each stroke; the big
+one is your power averaged over the profile's **smoothing** (3 s, sharp, to 30 s, forgiving;
+there's a slider in each game too), and it's what judges the band. A trail between them shows
+which way you're pulling the average. When you're getting into a band, at the start of a piece or
+after a lapse, the average follows quickly whatever the smoothing. The target band is a
+**battery**: it glows full at the start of each band, fades as you spend time out of it (5 s
+empties it; the profile's difficulty sets 3–15 s) and refills at half that rate in it. Flat, its
+outline blinks and it costs you: the video pauses, Tux loses the pull that keeps him off the walls, and Bob's
+on-pace bonus stops, until you've settled back in the band.
+
 **Stats** sit under the game (split, watts, stroke rate, distance, time, calories and time in
 band) and fold away to a single strip. You get a summary at the end.
 

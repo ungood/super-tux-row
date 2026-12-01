@@ -50,6 +50,15 @@ warm-up 5:00 @ ut2; 8 × (1:00 @ an, 1:00 rest); cool-down 5:00 @ ut2
 
 - **Time in band**: the share of each piece, and of the whole workout, spent in the target band
   (and stroke-rate range, if set). Shown live and at the end.
+- **Judging the band** (`Effort`): single strokes vary about 12%, too much to hold a band by, so
+  the band is judged on power averaged over the profile's smoothing (3–30 s), with 3% hysteresis
+  at the edges. Getting into a band (a new one, or with the battery flat) the average follows
+  over 1 s instead, until it's been in the band a second with your stroke-by-stroke power near
+  it, so overshooting doesn't count as arriving. Time out of the band drains a battery (5 s from
+  full by default, the profile's difficulty, refilling at half that rate in it), shown as the
+  target band greying out; each game decides what a flat battery costs. Other
+  platforms judge loosely too: Ergatta asks for 60–80% of an interval in zone, and Garmin and
+  Zwift show 3 s power rather than instant.
 - No pass/fail threshold and no stretching pieces until a target is met. Scores or stars are up
   to individual game modes.
 

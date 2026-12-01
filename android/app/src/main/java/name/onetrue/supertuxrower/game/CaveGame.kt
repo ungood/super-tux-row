@@ -2,6 +2,7 @@ package name.onetrue.supertuxrower.game
 
 import name.onetrue.supertuxrower.model.Band
 import name.onetrue.supertuxrower.sensor.RowerSnapshot
+import name.onetrue.supertuxrower.workout.Effort
 import name.onetrue.supertuxrower.workout.Phase
 import name.onetrue.supertuxrower.workout.WorkoutRunner
 import kotlin.math.PI
@@ -175,8 +176,11 @@ class CaveGame(private val random: Random = Random.Default) {
         private set
     var goldCaught = 0
         private set
-    /** Your power on the band scale (0–6), eased so the gauge glides. */
+    /** Your average power on the band scale (0–6), eased so the gauge glides. */
     var gauge = 0.0
+        private set
+    /** The workout's judge of your power, for the meter. */
+    var effort: Effort? = null
         private set
 
     var clock = 0.0
@@ -240,9 +244,11 @@ class CaveGame(private val random: Random = Random.Default) {
         if (s.strokes > seenStrokes && seenStrokes >= 0 && s.moving) lastStrokeAt = clock
         seenStrokes = s.strokes
 
-        val watts = s.smoothWatts
-        val fraction = profile.fraction(watts)
-        gauge += (Band.position(fraction) - gauge) * min(1.0, dt * 4)
+        // Tux answers your average power, over the profile's smoothing, so a wobbly stroke doesn't
+        // throw him at a wall; the battery decides how long he's kept clear while you're off the band.
+        val effort = runner.effort.also { this.effort = it }
+        val fraction = profile.fraction(effort.average)
+        gauge += (effort.averagePosition - gauge) * min(1.0, dt * 4)
         if (s.moving) averageFraction += (fraction - averageFraction) * min(1.0, dt / 15)
 
         val target = runner.target
@@ -269,8 +275,7 @@ class CaveGame(private val random: Random = Random.Default) {
             val control = handover * handover
             val climb = CLIMB * ((planned - neutral) + steering.response * (fraction - planned)) * control
             vy += (climb - vy) * min(1.0, dt * 5)
-            val inBand = target == null || fraction in (target.floor - steering.margin)..(target.ceiling + steering.margin)
-            val pull = if (here != null && (inBand || grace)) PULL * (if (boosting) 4 else if (grace) 2 else 1) * (here.centre - y) else 0.0
+            val pull = if (here != null && (!effort.flat || grace)) PULL * (if (boosting) 4 else if (grace) 2 else 1) * (here.centre - y) else 0.0
             y += (vy + pull) * dt
         } else {
             // Resting or waiting: float to the middle of the cave.
@@ -333,17 +338,17 @@ class CaveGame(private val random: Random = Random.Default) {
 
         // Tux breathes out a puff of bubbles from his beak: slow and small at rest, quick and big
         // the harder you row, going by the power gauge.
-        val effort = (gauge / 6).coerceIn(0.0, 1.0)
+        val exertion = (gauge / 6).coerceIn(0.0, 1.0)
         if (clock >= nextBreath) {
-            nextBreath = clock + BREATH_SLOW + (BREATH_FAST - BREATH_SLOW) * effort
-            puffLeft = 2 + (effort * 5).toInt()
+            nextBreath = clock + BREATH_SLOW + (BREATH_FAST - BREATH_SLOW) * exertion
+            puffLeft = 2 + (exertion * 5).toInt()
             breaths++
         }
         if (puffLeft > 0 && clock >= nextPuff) {
             nextPuff = clock + 0.06
             puffLeft--
             val jitter = sin(clock * 37) * 0.04
-            bubbles.addLast(Bubble(metres + swimAhead + MOUTH * 0.85, y + bob + 0.06 + jitter, clock, 3f + (clock * 7 % 1).toFloat() * (3f + 3f * effort.toFloat())))
+            bubbles.addLast(Bubble(metres + swimAhead + MOUTH * 0.85, y + bob + 0.06 + jitter, clock, 3f + (clock * 7 % 1).toFloat() * (3f + 3f * exertion.toFloat())))
         }
         sightings.update(dt, light, openness)
         bubbles.forEach { it.height += 0.45 * dt }
