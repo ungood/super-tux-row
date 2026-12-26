@@ -50,13 +50,39 @@ class EffortTest {
     }
 
     @Test
-    fun `gets into a new band quickly, whatever the smoothing`() {
+    fun `getting into a new band costs nothing, and the average glides there whatever the smoothing`() {
         val effort = Effort(testProfile, window = 30.0)
-        assertTrue(effort.timeUntil(surge) { inBand } in 0.0..3.0)
+        // Your power's there at once, so it counts, while the average takes a few seconds rather than leaping.
+        assertTrue(effort.timeUntil(surge) { counts } in 0.0..1.0)
+        val glide = effort.timeUntil(surge) { inBand }
+        assertTrue("glided in after $glide s", glide in 3.0..12.0)
+        assertEquals(1.0, effort.battery, 1e-9)
         effort.row(surge, 10.0)
         // The next piece asks for more.
         val max = testProfile.wattsFor(Band.AN)
-        assertTrue(effort.timeUntil(max, target = Band.AN) { inBand } in 0.0..3.0)
+        assertTrue(effort.timeUntil(max, target = Band.AN) { counts } in 0.0..1.0)
+        assertTrue(effort.timeUntil(max, target = Band.AN) { inBand } in 0.0..12.0)
+        assertEquals(1.0, effort.battery, 1e-9)
+    }
+
+    @Test
+    fun `back in the band after a dip, the battery refills while the average catches up`() {
+        val effort = Effort(testProfile, window = 10.0)
+        effort.row(surge, 30.0)
+        effort.row(drift, 8.0)
+        val low = effort.battery
+        effort.row(surge, 1.0)
+        assertFalse(effort.inBand)
+        assertTrue(effort.counts)
+        assertTrue(effort.battery > low)
+    }
+
+    @Test
+    fun `just under the band never counts, however long you stay there`() {
+        val effort = Effort(testProfile, window = 3.0)
+        effort.row(testProfile.twoKWatts * (Band.TR.floor - 0.02), 30.0)
+        assertFalse(effort.counts)
+        assertTrue(effort.flat)
     }
 
     @Test
@@ -89,7 +115,7 @@ class EffortTest {
         assertTrue(leaves < 3)
         // Back in the band: quick to get there, then a moment to count.
         val back = effort.timeUntil(surge) { !flat }
-        assertTrue("back after $back s", back in Effort.SETTLE..4.0)
+        assertTrue("back after $back s", back in Effort.SETTLE..2.0)
     }
 
     @Test
@@ -116,7 +142,7 @@ class EffortTest {
     @Test
     fun `rising through the band on the way past it isn't getting there`() {
         val effort = Effort(testProfile, window = 30.0)
-        effort.row(testProfile.wattsFor(Band.AN), 5.0)
+        effort.row(testProfile.wattsFor(Band.AN), 12.0)
         assertEquals(Band.AN, effort.band)
     }
 

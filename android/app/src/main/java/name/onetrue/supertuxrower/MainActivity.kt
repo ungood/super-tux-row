@@ -27,12 +27,12 @@ import name.onetrue.supertuxrower.sensor.Rower
 import name.onetrue.supertuxrower.sensor.RowerSource
 import name.onetrue.supertuxrower.sensor.SimRowerSource
 import name.onetrue.supertuxrower.sensor.UsbRowerSource
-import name.onetrue.supertuxrower.tuxrow.DrifterNames
-import name.onetrue.supertuxrower.tuxrow.FloorKindNames
-import name.onetrue.supertuxrower.tuxrow.GiantNames
-import name.onetrue.supertuxrower.tuxrow.MidwaterNames
-import name.onetrue.supertuxrower.tuxrow.Summon
-import name.onetrue.supertuxrower.tuxrow.WorkoutScreen
+import name.onetrue.supertuxrower.cave.DrifterNames
+import name.onetrue.supertuxrower.cave.FloorKindNames
+import name.onetrue.supertuxrower.cave.GiantNames
+import name.onetrue.supertuxrower.cave.MidwaterNames
+import name.onetrue.supertuxrower.cave.Summon
+import name.onetrue.supertuxrower.cave.WorkoutScreen
 import name.onetrue.supertuxrower.ui.AppTheme
 import name.onetrue.supertuxrower.ui.BobModesScreen
 import name.onetrue.supertuxrower.ui.GamesScreen
@@ -301,12 +301,6 @@ private fun App(
         is Screen.Rowing -> WorkoutScreen(
             s.runner, rower,
             sim = source as? SimRowerSource,
-            compact = profile!!.compactOverlay,
-            onCompactChange = { compact ->
-                val updated = profile!!.copy(compactOverlay = compact)
-                profiles = store.upsert(updated)
-                profile = updated
-            },
             onSaveSettings = ::saveSettings,
             onDone = { screen = Screen.Summary(s.runner) },
         )

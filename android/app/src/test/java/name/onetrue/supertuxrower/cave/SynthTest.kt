@@ -1,4 +1,4 @@
-package name.onetrue.supertuxrower.tuxrow
+package name.onetrue.supertuxrower.cave
 
 import org.junit.Assert.assertTrue
 import org.junit.Test

@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
+import android.hardware.usb.UsbManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Handler
@@ -110,7 +111,10 @@ class WatchService : Service(), WatchActions {
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Rowing to a video")
             .build()
-        ServiceCompat.startForeground(this, NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        // Android allows connectedDevice only while a USB device is attached; the simulated rower has none.
+        val usb = getSystemService(UsbManager::class.java).deviceList.isNotEmpty()
+        val type = if (usb) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        ServiceCompat.startForeground(this, NOTIFICATION, notification, type)
         showOverlay()
         last = SystemClock.elapsedRealtime()
         main.post(tick)

@@ -10,7 +10,6 @@ data class Profile(
     val name: String,
     /** Reference 2k time; the bands are fractions of the power at this pace. */
     val twoKSeconds: Int,
-    val compactOverlay: Boolean = false,
     val steering: Steering = Steering.STEADY,
     /** Seconds your power is averaged over to judge the band, from 3 (sharp) to 30 (forgiving); see `Effort`. */
     val smoothing: Double = 10.0,
@@ -57,7 +56,7 @@ class ProfileStore(context: Context) {
             val o = array.getJSONObject(i)
             val steering = Steering.entries.firstOrNull { it.name == o.optString("steering") } ?: Steering.STEADY
             Profile(
-                o.getString("id"), o.getString("name"), o.getInt("twoKSeconds"), o.optBoolean("compactOverlay"), steering,
+                o.getString("id"), o.getString("name"), o.getInt("twoKSeconds"), steering,
                 o.optDouble("smoothing", 10.0), o.optDouble("battery", 5.0),
             )
         }
@@ -86,7 +85,6 @@ class ProfileStore(context: Context) {
                     .put("id", it.id)
                     .put("name", it.name)
                     .put("twoKSeconds", it.twoKSeconds)
-                    .put("compactOverlay", it.compactOverlay)
                     .put("steering", it.steering.name)
                     .put("smoothing", it.smoothing)
                     .put("battery", it.battery)

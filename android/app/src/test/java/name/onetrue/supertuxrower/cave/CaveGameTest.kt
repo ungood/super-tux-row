@@ -1,5 +1,7 @@
-package name.onetrue.supertuxrower.tuxrow
+package name.onetrue.supertuxrower.cave
 
+import kotlin.math.abs
+import kotlin.random.Random
 import name.onetrue.supertuxrower.FakeRower
 import name.onetrue.supertuxrower.model.Band
 import name.onetrue.supertuxrower.model.Formats
@@ -11,7 +13,6 @@ import name.onetrue.supertuxrower.workout.WorkoutRunner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
 
 class CaveGameTest {
     private val dt = 1.0 / 30
@@ -34,7 +35,7 @@ class CaveGameTest {
     @Test
     fun `rowing the workout as written keeps Tux in the cave`() {
         val runner = WorkoutRunner(taster, testProfile)
-        val game = CaveGame()
+        val game = CaveGame(Random(7))
         val rower = FakeRower(watts = testProfile.wattsFor(Band.UT2))
         var steps = 0
         while (runner.phase != Phase.DONE && steps++ < 20_000) {
@@ -52,7 +53,7 @@ class CaveGameTest {
     fun `every format, rowed as written, stays clear of the walls`() {
         for (workout in Formats.all.flatMap { f -> listOf(10, 30).filter(f::fits).map { f.workout(it, testProfile) } }) {
             val runner = WorkoutRunner(workout, testProfile)
-            val game = CaveGame()
+            val game = CaveGame(Random(7))
             val rower = FakeRower(watts = testProfile.wattsFor(Band.UT2))
             var steps = 0
             while (runner.phase != Phase.DONE && steps++ < 400_000) {
@@ -121,7 +122,7 @@ class CaveGameTest {
 
     @Test
     fun `the cave starts wide, then has roomier and tighter stretches`() {
-        val game = CaveGame()
+        val game = CaveGame(Random(7))
         val later = (CaveGame.WARMUP_METRES.toInt()..5000).map { game.widthAt(it.toDouble()) }
         assertTrue("start ${game.widthAt(0.0)}", game.widthAt(0.0) > later.max())
         assertTrue("widest ${later.max()}", later.max() > 1.25)
@@ -132,7 +133,7 @@ class CaveGameTest {
     @Test
     fun `the cave fills the screen behind Tux from the start`() {
         val runner = WorkoutRunner(taster, testProfile)
-        val game = CaveGame()
+        val game = CaveGame(Random(7))
         val s = FakeRower(watts = 0.0).step(dt)
         runner.update(dt, s)
         game.update(dt, runner, s)
@@ -143,7 +144,7 @@ class CaveGameTest {
     @Test
     fun `the cave is built past the right edge`() {
         val runner = WorkoutRunner(taster, testProfile)
-        val game = CaveGame()
+        val game = CaveGame(Random(7))
         val rower = FakeRower(watts = testProfile.wattsFor(Band.UT2))
         repeat((60 / dt).toInt()) {
             val s = rower.step(dt)
@@ -156,28 +157,34 @@ class CaveGameTest {
     @Test
     fun `easy rowing takes Tux deeper and darker, hard rowing brings him back up`() {
         val runner = WorkoutRunner(taster, testProfile)
-        val game = CaveGame()
+        val game = CaveGame(Random(7))
         val rower = FakeRower(watts = testProfile.wattsFor(Band.UT2))
-        val depths = mutableListOf<Double>()
+        val warmup = mutableListOf<Double>()
+        val surges = mutableListOf<Double>()
         var steps = 0
-        while (runner.phase != Phase.DONE && steps++ < 20_000) {
+        while (runner.phase != Phase.DONE && steps++ < 60_000) {
             followWorkout(runner, rower)
             val s = rower.step(dt)
             runner.update(dt, s)
             game.update(dt, runner, s)
-            if (steps % 30 == 0) depths += game.depth
+            // Measured by the workout's own pieces, so a longer or shorter warm-up doesn't move them.
+            if (steps % 30 == 0 && runner.phase == Phase.WORK) when (runner.piece?.band) {
+                Band.UT2 -> if (surges.isEmpty()) warmup += game.depth
+                Band.TR -> surges += game.depth
+                else -> {}
+            }
         }
         // The Drift warm-up sinks; the Surge pieces climb back.
-        val afterWarmup = depths[60]
-        assertTrue("warm-up from ${depths.first()} to $afterWarmup", afterWarmup > depths.first() + 10)
-        assertTrue("surges climb from $afterWarmup", depths.subList(60, 160).min() < afterWarmup - 5)
+        val afterWarmup = warmup.last()
+        assertTrue("warm-up from ${warmup.first()} to $afterWarmup", afterWarmup > warmup.first() + 10)
+        assertTrue("surges climb from $afterWarmup", surges.min() < afterWarmup - 5)
     }
 
     @Test
     fun `Tux breathes faster the harder you row`() {
         fun breathsIn20s(band: Band): Int {
             val runner = WorkoutRunner(taster, testProfile)
-            val game = CaveGame()
+            val game = CaveGame(Random(7))
             val rower = FakeRower(watts = testProfile.wattsFor(band))
             repeat((20 / dt).toInt()) {
                 val s = rower.step(dt)
@@ -194,7 +201,7 @@ class CaveGameTest {
     @Test
     fun `a slow start after a long wait doesn't sink Tux`() {
         val runner = WorkoutRunner(taster, testProfile)
-        val game = CaveGame()
+        val game = CaveGame(Random(7))
         val rower = FakeRower(watts = 0.0)
         // Sit at the start screen for a while, then start with a few feeble strokes.
         repeat((30 / dt).toInt()) { val s = rower.step(dt); runner.update(dt, s); game.update(dt, runner, s) }
@@ -215,7 +222,7 @@ class CaveGameTest {
     fun `Tux drifts through a rest at the same pace however you row`() {
         fun positionMidRest(restWatts: Double): Double {
             val runner = WorkoutRunner(taster, testProfile)
-            val game = CaveGame()
+            val game = CaveGame(Random(7))
             val rower = FakeRower(watts = testProfile.wattsFor(Band.UT2))
             var steps = 0
             while (!(runner.phase == Phase.REST && runner.restFraction >= 0.5) && steps++ < 20_000) {
@@ -232,7 +239,7 @@ class CaveGameTest {
     @Test
     fun `a workout goes from near the surface into the deep`() {
         val runner = WorkoutRunner(taster, testProfile)
-        val game = CaveGame()
+        val game = CaveGame(Random(7))
         val rower = FakeRower(watts = testProfile.wattsFor(Band.UT2))
         var shallowest = Double.MAX_VALUE
         var deepest = 0.0

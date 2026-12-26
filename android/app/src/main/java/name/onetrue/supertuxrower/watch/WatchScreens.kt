@@ -34,23 +34,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import name.onetrue.supertuxrower.RowerHub
 import name.onetrue.supertuxrower.model.formatClock
 import name.onetrue.supertuxrower.model.formatSplit
 import name.onetrue.supertuxrower.model.targetName
+import name.onetrue.supertuxrower.sensor.SimRowerSource
 import name.onetrue.supertuxrower.ui.Accent
 import name.onetrue.supertuxrower.ui.BAR_HEIGHT
-import name.onetrue.supertuxrower.ui.DarkBar
 import name.onetrue.supertuxrower.ui.Deep
 import name.onetrue.supertuxrower.ui.GameBar
+import name.onetrue.supertuxrower.ui.GaugeInset
+import name.onetrue.supertuxrower.ui.GaugeWidth
 import name.onetrue.supertuxrower.ui.Ice
 import name.onetrue.supertuxrower.ui.Ink
-import name.onetrue.supertuxrower.ui.InkMuted
 import name.onetrue.supertuxrower.ui.Label
 import name.onetrue.supertuxrower.ui.Over
 import name.onetrue.supertuxrower.ui.PanelColor
 import name.onetrue.supertuxrower.ui.SettingsPanel
-import name.onetrue.supertuxrower.ui.Swatch
 import name.onetrue.supertuxrower.ui.SystemVolume
+import name.onetrue.supertuxrower.ui.WorkoutProgress
+import name.onetrue.supertuxrower.ui.WorkoutStrip
 import name.onetrue.supertuxrower.ui.color
 import name.onetrue.supertuxrower.ui.drawPowerGauge
 import name.onetrue.supertuxrower.ui.numbers
@@ -81,7 +84,7 @@ fun WatchOverlay(actions: WatchActions) {
     val runner = Watching.runner
     Column {
         GameBar(
-            DarkBar, volume.level, volume.muted, onVolume = volume::set, onMute = volume::toggleMute,
+            volume.level, volume.muted, onVolume = volume::set, onMute = volume::toggleMute,
             paused = Watching.held, onPause = actions::pause, onResume = actions::resume,
             onSettings = {
                 runner?.effort?.let { smoothing = it.window; battery = it.capacity }
@@ -91,19 +94,7 @@ fun WatchOverlay(actions: WatchActions) {
             onEnd = actions::end,
             canPause = v.phase != Phase.DONE,
         ) {
-            val paused = pausedBecause(v)
-            if (paused != null) {
-                Text("Paused", style = numbers(30, FontWeight.Bold, Accent))
-                Text(paused, style = numbers(24, color = InkMuted))
-            } else {
-                Progress(v)
-            }
-            Spacer(Modifier.weight(1f))
-            if (v.phase != Phase.READY) {
-                Text(formatSplit(v.speed), style = numbers(34, FontWeight.Bold, v.band.color()))
-                Text("${v.spm.roundToInt()} spm", style = numbers(24))
-                Text(formatClock(v.elapsed), style = numbers(24, color = InkMuted))
-            }
+            WorkoutStrip(v, simulated = RowerHub.source is SimRowerSource, ready = READY, paused = pausedBecause(v))
         }
         when {
             v.phase == Phase.DONE && runner != null -> Over { Finished(runner, actions::keepWatching, actions::finish) }
@@ -147,6 +138,8 @@ private fun Finished(runner: WorkoutRunner, onKeepWatching: () -> Unit, onFinish
     }
 }
 
+private const val READY = "Pick a video, then pull to start"
+
 /** Why the video is waiting, if it is. */
 private fun pausedBecause(v: WorkoutView): String? = when {
     v.phase == Phase.DONE -> null
@@ -169,31 +162,7 @@ fun WatchMeter() {
     )
     val m = Watching.meter
     Canvas(Modifier.fillMaxSize()) {
-        drawPowerGauge(m, top = 8f, bottom = size.height - 8f, left = 14.dp.toPx(), width = 28.dp.toPx(), clock = clock.toDouble())
-    }
-}
-
-@Composable
-private fun Progress(v: WorkoutView) {
-    val piece = v.piece
-    when (v.phase) {
-        Phase.READY -> Text("Pick a video, then pull to start", style = numbers(28))
-        Phase.WORK -> {
-            Text("${v.pieceNumber}/${v.pieceCount}", style = numbers(24, color = InkMuted))
-            Swatch(piece?.band)
-            Text(piece?.targetName() ?: "Free", style = numbers(26))
-            Text(v.goalLeft, style = numbers(30))
-            v.pieceInBand?.let { Text("${(it * 100).roundToInt()}% in band", style = numbers(24, color = InkMuted)) }
-        }
-        Phase.REST -> {
-            Text("Rest", style = numbers(26, color = InkMuted))
-            Text(v.restLeft ?: "", style = numbers(30))
-            v.nextPiece?.let {
-                Swatch(it.band)
-                Text("Next: ${it.targetName()}", style = numbers(24, color = InkMuted))
-            }
-        }
-        Phase.DONE -> Text("Workout complete", style = numbers(28))
+        drawPowerGauge(m, top = 8f, bottom = size.height - 8f, left = GaugeInset.toPx(), width = GaugeWidth.toPx(), clock = clock.toDouble())
     }
 }
 
@@ -208,7 +177,7 @@ fun WatchingScreen(onVideo: () -> Unit, onEnd: () -> Unit) {
         Text(Watching.runner?.workout?.name ?: "", style = MaterialTheme.typography.displaySmall, color = Ink)
         pausedBecause(v)?.let { Text("Paused: ${it.replaceFirstChar(Char::lowercase)}", style = numbers(32, FontWeight.Bold, Accent)) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            Progress(v)
+            WorkoutProgress(v, READY)
         }
         if (v.phase != Phase.READY) {
             Row(horizontalArrangement = Arrangement.spacedBy(64.dp)) {

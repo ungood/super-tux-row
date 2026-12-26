@@ -1,4 +1,4 @@
-package name.onetrue.supertuxrower.tuxrow
+package name.onetrue.supertuxrower.cave
 
 /**
  * Lets a creature's sound play once per visit. The scene asks every frame while the creature is

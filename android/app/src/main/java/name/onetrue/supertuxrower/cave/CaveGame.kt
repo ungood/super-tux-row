@@ -1,4 +1,4 @@
-package name.onetrue.supertuxrower.tuxrow
+package name.onetrue.supertuxrower.cave
 
 import name.onetrue.supertuxrower.sensor.RowerSnapshot
 import name.onetrue.supertuxrower.workout.Effort

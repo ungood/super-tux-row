@@ -1,4 +1,4 @@
-package name.onetrue.supertuxrower.tuxrow
+package name.onetrue.supertuxrower.cave
 
 import java.io.ByteArrayOutputStream
 import kotlin.math.PI

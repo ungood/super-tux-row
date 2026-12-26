@@ -1,8 +1,7 @@
-package name.onetrue.supertuxrower.tuxrow
+package name.onetrue.supertuxrower.cave
 
 import android.content.Context
 import android.util.Log
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,8 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,11 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -50,28 +42,26 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 import name.onetrue.supertuxrower.DebugCommands
 import name.onetrue.supertuxrower.NAV
+import name.onetrue.supertuxrower.cave.CaveGame
+import name.onetrue.supertuxrower.cave.Cue
+import name.onetrue.supertuxrower.cave.CueGate
 import name.onetrue.supertuxrower.model.Piece
 import name.onetrue.supertuxrower.model.describe
 import name.onetrue.supertuxrower.model.formatClock
-import name.onetrue.supertuxrower.model.formatSplit
-import name.onetrue.supertuxrower.model.penguinName
 import name.onetrue.supertuxrower.model.targetName
 import name.onetrue.supertuxrower.sensor.Rower
 import name.onetrue.supertuxrower.sensor.SimRowerSource
 import name.onetrue.supertuxrower.steer
-import name.onetrue.supertuxrower.tuxrow.CaveGame
-import name.onetrue.supertuxrower.tuxrow.Cue
-import name.onetrue.supertuxrower.tuxrow.CueGate
 import name.onetrue.supertuxrower.ui.Deep
 import name.onetrue.supertuxrower.ui.GameBar
 import name.onetrue.supertuxrower.ui.Ice
-import name.onetrue.supertuxrower.ui.IceBar
 import name.onetrue.supertuxrower.ui.Ink
 import name.onetrue.supertuxrower.ui.InkMuted
 import name.onetrue.supertuxrower.ui.Label
 import name.onetrue.supertuxrower.ui.PanelColor
 import name.onetrue.supertuxrower.ui.SettingsPanel
 import name.onetrue.supertuxrower.ui.Swatch
+import name.onetrue.supertuxrower.ui.WorkoutStrip
 import name.onetrue.supertuxrower.ui.color
 import name.onetrue.supertuxrower.ui.numbers
 import name.onetrue.supertuxrower.workout.Phase
@@ -83,8 +73,6 @@ fun WorkoutScreen(
     runner: WorkoutRunner,
     rower: Rower,
     sim: SimRowerSource?,
-    compact: Boolean,
-    onCompactChange: (Boolean) -> Unit,
     onSaveSettings: (smoothing: Double, battery: Double) -> Unit,
     onDone: () -> Unit,
 ) {
@@ -132,8 +120,6 @@ fun WorkoutScreen(
                 "resume" -> resume()
                 "skip" -> runner.skip()
                 "end" -> runner.finish()
-                "compact" -> onCompactChange(true)
-                "full" -> onCompactChange(false)
                 "mute" -> muted = true
                 "unmute" -> muted = false
                 "settings" -> { settingsOpen = true; pause() }
@@ -218,26 +204,26 @@ fun WorkoutScreen(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Deep)) {
-            if (compact) CompactOverlay(view, onExpand = { onCompactChange(false) })
             val waiting = paused && resumeIn == null
             GameBar(
-                IceBar, volume, muted, onVolume = { volume = it; muted = false }, onMute = { muted = !muted },
+                volume, muted, onVolume = { volume = it; muted = false }, onMute = { muted = !muted },
                 paused = waiting, onPause = ::pause, onResume = ::resume,
                 onSettings = { settingsOpen = true; pause() },
                 onEnd = { Log.i(NAV, "End"); runner.finish() },
                 canPause = view.phase != Phase.DONE,
             ) {
-                Text(runner.profile.name, color = Deep, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                if (sim != null) Text("simulated", color = Deep.copy(alpha = 0.55f), fontSize = 18.sp)
-                Spacer(Modifier.weight(1f))
-                Score(game, { frame.longValue }, Modifier)
-                Spacer(Modifier.weight(1f))
+                WorkoutStrip(view, simulated = sim != null)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 GameScene(game, { frame.longValue }, runner::meter, Modifier.fillMaxSize()) { cue, key ->
                     // Big creatures are far off, so a little quieter.
                     if (gate.pass(cue, key, game.clock)) audio.play(cue, volume = if (cue in DISTANT) 0.6f else 0.8f)
                 }
+                Score(
+                    game, { frame.longValue },
+                    Modifier.align(Alignment.TopCenter).padding(top = 16.dp)
+                        .background(Deep.copy(alpha = 0.55f), RoundedCornerShape(12.dp)).padding(horizontal = 20.dp, vertical = 8.dp),
+                )
                 val cardAt = Modifier.align(Alignment.Center)
                 when {
                     resumeIn != null -> GameCard(view.piece?.band?.color(), cardAt) {
@@ -273,7 +259,6 @@ fun WorkoutScreen(
                     }
                 }
             }
-            if (!compact) FullOverlay(view, onMinimize = { onCompactChange(true) })
         }
         if (fade > 0f) Box(Modifier.fillMaxSize().background(Deep.copy(alpha = fade)))
     }
@@ -357,109 +342,8 @@ private fun Score(game: CaveGame, frame: () -> Long, modifier: Modifier) {
     val combo = if (game.multiplier > 1) "   ·   ×${game.multiplier}" else ""
     Text(
         "Fish ${game.score}   ·   Streak ${game.combo}$combo   ·   Bonks ${game.bonks}   ·   ${game.depth.roundToInt()} m deep",
-        modifier, color = Deep, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+        modifier, color = Ink, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
     )
-}
-
-/** A small window-style button: a bar to minimize, a box to restore. */
-@Composable
-private fun WindowButton(minimize: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    IconButton(onClick, modifier.size(48.dp)) {
-        Canvas(Modifier.size(22.dp)) {
-            val stroke = 3.dp.toPx()
-            if (minimize) {
-                drawLine(InkMuted, Offset(0f, size.height * 0.8f), Offset(size.width, size.height * 0.8f), stroke, StrokeCap.Round)
-            } else {
-                drawRoundRect(InkMuted, style = Stroke(stroke), cornerRadius = CornerRadius(3.dp.toPx()))
-            }
-        }
-    }
-}
-
-@Composable
-private fun FullOverlay(v: WorkoutView, onMinimize: () -> Unit) = Box {
-    Row(
-        Modifier.fillMaxWidth().height(260.dp).background(PanelColor).padding(horizontal = 32.dp, vertical = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(40.dp),
-    ) {
-        Column(Modifier.weight(1.3f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            when (v.phase) {
-                Phase.READY -> {
-                    Label("Ready")
-                    Text("Pull to start", style = MaterialTheme.typography.displaySmall, color = Ink)
-                    v.piece?.let { TargetLine(it) }
-                }
-                Phase.WORK -> {
-                    val piece = v.piece!!
-                    Label("${piece.tag.label} ${v.pieceNumber} of ${v.pieceCount}")
-                    TargetLine(piece)
-                    Text(v.goalLeft, style = numbers(56))
-                    v.progress?.let { p ->
-                        LinearProgressIndicator(
-                            progress = { p.coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(10.dp),
-                            color = piece.band?.color() ?: InkMuted,
-                        )
-                    }
-                }
-                Phase.REST -> {
-                    Label("Rest")
-                    Text(v.restLeft ?: "", style = numbers(56))
-                    v.nextPiece?.let {
-                        Label("Next")
-                        TargetLine(it)
-                    }
-                }
-                Phase.DONE -> Text("Done!", style = MaterialTheme.typography.displaySmall, color = Ink)
-            }
-        }
-        Column(
-            Modifier.weight(1f).fillMaxHeight(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(formatSplit(v.speed), style = numbers(84, FontWeight.Bold, v.band.color()))
-            Text("/500m · ${v.band.penguinName()}", color = InkMuted, fontSize = 20.sp)
-            if (v.onTarget) Text("On target", color = v.band.color(), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-        }
-        Column(Modifier.weight(1.3f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly) {
-            val rate = v.piece?.rate?.let { " (${it.first}–${it.last})" } ?: ""
-            StatRow("Watts", "${v.watts.roundToInt()}", "Rate", "${v.spm.roundToInt()} spm$rate")
-            StatRow("Distance", "${v.distance.roundToInt()} m", "Time", formatClock(v.elapsed))
-            StatRow("Calories", "${v.calories.roundToInt()}", "In band", v.pieceInBand?.let { "${(it * 100).roundToInt()}%" } ?: "–")
-        }
-    }
-    WindowButton(minimize = true, onMinimize, Modifier.align(Alignment.TopEnd).padding(4.dp))
-}
-
-@Composable
-private fun CompactOverlay(v: WorkoutView, onExpand: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().height(72.dp).background(PanelColor).padding(horizontal = 24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(28.dp),
-    ) {
-        val piece = v.piece
-        when (v.phase) {
-            Phase.READY -> Text("Pull to start", style = numbers(28))
-            Phase.WORK -> {
-                Text("${v.pieceNumber}/${v.pieceCount}", style = numbers(24, color = InkMuted))
-                piece?.let { Swatch(it.band) }
-                Text(piece?.targetName() ?: "Free", style = numbers(26))
-                Text(v.goalLeft, style = numbers(30))
-            }
-            Phase.REST -> {
-                Text("Rest", style = numbers(26, color = InkMuted))
-                Text(v.restLeft ?: "", style = numbers(30))
-            }
-            Phase.DONE -> Text("Done!", style = numbers(28))
-        }
-        Spacer(Modifier.weight(1f))
-        Text(formatSplit(v.speed), style = numbers(34, FontWeight.Bold, v.band.color()))
-        Text("${v.spm.roundToInt()} spm", style = numbers(24))
-        Text(v.pieceInBand?.let { "${(it * 100).roundToInt()}% in band" } ?: "", style = numbers(24, color = InkMuted))
-        WindowButton(minimize = false, onExpand)
-    }
 }
 
 @Composable
@@ -472,18 +356,3 @@ private fun TargetLine(piece: Piece) {
     }
 }
 
-@Composable
-private fun StatRow(label1: String, value1: String, label2: String, value2: String) {
-    Row(Modifier.fillMaxWidth()) {
-        Stat(label1, value1, Modifier.weight(1f))
-        Stat(label2, value2, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun Stat(label: String, value: String, modifier: Modifier) {
-    Column(modifier) {
-        Label(label)
-        Text(value, style = numbers(30))
-    }
-}

@@ -1,4 +1,4 @@
-package name.onetrue.supertuxrower.tuxrow
+package name.onetrue.supertuxrower.cave
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -24,8 +24,10 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import name.onetrue.supertuxrower.tuxrow.CaveGame
-import name.onetrue.supertuxrower.tuxrow.Cue
+import name.onetrue.supertuxrower.cave.CaveGame
+import name.onetrue.supertuxrower.cave.Cue
+import name.onetrue.supertuxrower.ui.GaugeInset
+import name.onetrue.supertuxrower.ui.GaugeWidth
 import name.onetrue.supertuxrower.ui.drawPowerGauge
 import name.onetrue.supertuxrower.workout.PowerMeter
 
@@ -143,7 +145,7 @@ fun GameScene(
             if (shake > 0f) drawRect(Color(0xFFFF5252).copy(alpha = 0.18f * shake / 14f), Offset(-40f, -40f), Size(size.width + 80f, size.height + 80f))
         }
 
-        drawPowerGauge(meter(), top = 24f, bottom = size.height - 24f, clock = clock)
+        drawPowerGauge(meter(), top = 24f, bottom = size.height - 24f, left = GaugeInset.toPx(), width = GaugeWidth.toPx(), clock = clock)
     }
 }
 

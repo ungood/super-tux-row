@@ -1,4 +1,4 @@
-package name.onetrue.supertuxrower.tuxrow
+package name.onetrue.supertuxrower.cave
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size

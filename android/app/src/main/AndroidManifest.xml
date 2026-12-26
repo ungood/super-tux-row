@@ -10,6 +10,7 @@
          front, and the workout is drawn over it. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- To find Android's launcher for the "Android" button (needed on Android 11+). -->
@@ -50,6 +51,11 @@
         <service
             android:name=".watch.WatchService"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice" />
+            android:foregroundServiceType="connectedDevice|specialUse">
+            <!-- Without the rower plugged in (the simulated rower), connectedDevice isn't allowed. -->
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Runs a rowing workout over a video app and pauses the video when the rower stops" />
+        </service>
     </application>
 </manifest>

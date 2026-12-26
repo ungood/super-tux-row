@@ -177,7 +177,7 @@ class WorkoutRunner(val workout: Workout, val profile: Profile) {
 
     fun onTarget(piece: Piece, s: RowerSnapshot): Boolean {
         // The same judgement as the meter and the battery, so time in band never disagrees with them.
-        if (piece.band == null || !effort.inBand) return false
+        if (piece.band == null || !effort.counts) return false
         val rate = piece.rate ?: return true
         return s.spm.roundToInt() in rate
     }

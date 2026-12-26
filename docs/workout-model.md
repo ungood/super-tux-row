@@ -57,9 +57,13 @@ warm-up 5:00 @ ut2; 8 × (1:00 @ an, 1:00 rest); cool-down 5:00 @ ut2
   the band is judged on power averaged over the profile's smoothing (3–30 s). You're in once the
   average is inside the band's edges, where the meter shows it, and stay in until it's 3% of 2k
   power past one; time in band, the meter and the battery all use this one judgement. Getting
-  into a band (a new one, or with the battery flat), and between pieces, the average follows
-  over 1 s instead, until it's been in the band a second with your stroke-by-stroke power near
-  it, so overshooting doesn't count as arriving. Paused, the average and the battery hold still. Time out of the band drains a battery (5 s from
+  into a band (a new one, or with the battery flat) the average follows over 3 s instead, until
+  it's been in the band a second with your stroke-by-stroke power near it, so it glides rather
+  than leaps and overshooting doesn't count as arriving. While your power is inside the band but
+  the average hasn't caught up (into a new band, or back after a dip), you count as in it, for
+  the battery and time in band; just outside never counts. A flat battery recovers after a
+  second of your power back in the band. Between pieces, where nothing is judged, the average
+  follows over 1 s, so it settles in a rest. Paused, the average and the battery hold still. Time out of the band drains a battery (5 s from
   full by default, the profile's grace setting, refilling at half that rate in it), shown as the
   target band greying out; each game decides what a flat battery costs.
 - **The power meter** (`PowerMeter`) is the same in every game: the band ladder, your judged

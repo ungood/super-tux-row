@@ -1,4 +1,4 @@
-package name.onetrue.supertuxrower.tuxrow
+package name.onetrue.supertuxrower.cave
 
 import name.onetrue.supertuxrower.model.Band
 import name.onetrue.supertuxrower.model.Goal

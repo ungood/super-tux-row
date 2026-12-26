@@ -1,11 +1,11 @@
-package name.onetrue.supertuxrower.tuxrow
+package name.onetrue.supertuxrower.cave
 
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
 import android.util.Log
-import name.onetrue.supertuxrower.tuxrow.Cue
-import name.onetrue.supertuxrower.tuxrow.Synth
+import name.onetrue.supertuxrower.cave.Cue
+import name.onetrue.supertuxrower.cave.Synth
 import java.io.File
 import kotlin.math.abs
 

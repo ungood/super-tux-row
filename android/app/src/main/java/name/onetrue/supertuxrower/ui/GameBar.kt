@@ -42,11 +42,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Colours for the [GameBar], so each game can keep its own look. */
-data class BarStyle(val background: Color, val content: Color, val button: Color, val buttonContent: Color)
-
-val IceBar = BarStyle(Ice, Deep, Deep, Ink)
-val DarkBar = BarStyle(PanelColor, Ink, Deep, Ink)
+/** The [GameBar]'s colours: one look for every game. */
+private object BarColours {
+    val background = PanelColor
+    val content = Ink
+    val button = Deep
+    val buttonContent = Ink
+}
 
 /**
  * The bar across the top of every game: its own [title] on the left, then volume, settings,
@@ -55,7 +57,6 @@ val DarkBar = BarStyle(PanelColor, Ink, Deep, Ink)
  */
 @Composable
 fun GameBar(
-    style: BarStyle,
     volume: Float,
     muted: Boolean,
     onVolume: (Float) -> Unit,
@@ -70,17 +71,17 @@ fun GameBar(
     endLabel: String = "End",
     title: @Composable RowScope.() -> Unit,
 ) {
-    val buttons = ButtonDefaults.buttonColors(containerColor = style.button, contentColor = style.buttonContent)
+    val buttons = ButtonDefaults.buttonColors(containerColor = BarColours.button, contentColor = BarColours.buttonContent)
     Row(
-        modifier.fillMaxWidth().height(BAR_HEIGHT.dp).background(style.background).padding(horizontal = 24.dp),
+        modifier.fillMaxWidth().height(BAR_HEIGHT.dp).background(BarColours.background).padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         title()
-        Speaker(muted || volume == 0f, style.content, Modifier.size(44.dp).clickable(onClick = onMute).padding(8.dp))
+        Speaker(muted || volume == 0f, BarColours.content, Modifier.size(44.dp).clickable(onClick = onMute).padding(8.dp))
         Slider(
             if (muted) 0f else volume, { onVolume(it) }, Modifier.width(180.dp),
-            colors = SliderDefaults.colors(thumbColor = style.content, activeTrackColor = style.content, inactiveTrackColor = style.content.copy(alpha = 0.25f)),
+            colors = SliderDefaults.colors(thumbColor = BarColours.content, activeTrackColor = BarColours.content, inactiveTrackColor = BarColours.content.copy(alpha = 0.25f)),
         )
         Button(onSettings, colors = buttons) { Text("Settings", fontSize = 18.sp) }
         if (canPause) {

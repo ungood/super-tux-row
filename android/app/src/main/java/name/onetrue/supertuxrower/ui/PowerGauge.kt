@@ -11,9 +11,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.dp
 import name.onetrue.supertuxrower.model.Band
 import name.onetrue.supertuxrower.workout.PowerMeter
 import kotlin.math.sin
+
+/** The meter's width, and its distance from the edge of the screen, the same in every game. */
+val GaugeWidth = 28.dp
+val GaugeInset = 14.dp
 
 /**
  * The power meter, the same in every game: a slim ladder of the bands. The marker is your judged

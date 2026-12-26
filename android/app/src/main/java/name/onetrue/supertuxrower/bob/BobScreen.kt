@@ -58,16 +58,18 @@ import name.onetrue.supertuxrower.bob.Terminal
 import name.onetrue.supertuxrower.model.Band
 import name.onetrue.supertuxrower.model.Profile
 import name.onetrue.supertuxrower.model.formatClock
-import name.onetrue.supertuxrower.model.formatSplit
 import name.onetrue.supertuxrower.model.penguinName
 import name.onetrue.supertuxrower.sensor.Rower
 import name.onetrue.supertuxrower.sensor.SimRowerSource
-import name.onetrue.supertuxrower.ui.DarkBar
 import name.onetrue.supertuxrower.ui.GameBar
+import name.onetrue.supertuxrower.ui.GaugeInset
+import name.onetrue.supertuxrower.ui.GaugeWidth
 import name.onetrue.supertuxrower.ui.Ink
 import name.onetrue.supertuxrower.ui.InkMuted
+import name.onetrue.supertuxrower.ui.RowingNumbers
 import name.onetrue.supertuxrower.ui.SettingsPanel
 import name.onetrue.supertuxrower.ui.SimulatedBadge
+import name.onetrue.supertuxrower.ui.Swatch
 import name.onetrue.supertuxrower.ui.SystemVolume
 import name.onetrue.supertuxrower.ui.color
 import name.onetrue.supertuxrower.ui.drawPowerGauge
@@ -147,20 +149,25 @@ fun BobScreen(
 
     Column(Modifier.fillMaxSize().background(Screen)) {
     GameBar(
-        DarkBar, volume.level, volume.muted, onVolume = volume::set, onMute = volume::toggleMute,
+        volume.level, volume.muted, onVolume = volume::set, onMute = volume::toggleMute,
         paused = paused, onPause = { paused = true }, onResume = { paused = false; settingsOpen = false },
         onSettings = { settingsOpen = true; paused = true },
         onEnd = { if (bob.over) onDone() else bob.switchOff() },
         canPause = !bob.over,
         endLabel = if (bob.over) "Done" else "End",
     ) {
-        Text(profile.name, color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text("Sudo Ergo Es · ${mode.title}", color = InkMuted, fontSize = 18.sp)
-        if (sim != null) Text("simulated", color = InkMuted, fontSize = 18.sp)
+        // As in every game: the band to row in, then your numbers. Bob's pace is his.
+        if (sim != null) SimulatedBadge()
+        Swatch(bob.pace.band)
+        Text(bob.pace.band.penguinName(), style = numbers(26))
         Spacer(Modifier.weight(1f))
+        RowingNumbers(s.speed, s.spm, effort.band, bob.aliveSeconds)
     }
     Box(Modifier.weight(1f).fillMaxWidth()) {
-    Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+    Row(Modifier.fillMaxSize().padding(start = GaugeInset, top = 24.dp, end = 24.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        // The power meter down the left, as in every game.
+        PaceGauge(effort, frame / 60.0, bob.pace, bob.thinking, Modifier.width(150.dp).fillMaxHeight())
+
         // The terminal.
         Column(Modifier.weight(1f).fillMaxHeight().border(1.dp, Color(0xFF2A2F3A), RoundedCornerShape(8.dp)).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -172,7 +179,6 @@ fun BobScreen(
                     Text(" · copy #${bob.copy} · survival", style = Mono, color = InkMuted, fontSize = 20.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                if (sim != null) SimulatedBadge()
                 if (!bob.canSpeak) Text("  no voice installed", style = Mono, color = InkMuted, fontSize = 16.sp)
             }
             Spacer(Modifier.height(10.dp))
@@ -213,8 +219,6 @@ fun BobScreen(
             }
         }
 
-        PaceGauge(effort, frame / 60.0, bob.pace, bob.thinking, Modifier.width(150.dp).fillMaxHeight())
-
         // The side panel: his balance, your work, and what he's asked of you.
         Column(Modifier.width(360.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             val economy = bob.economy
@@ -229,7 +233,6 @@ fun BobScreen(
             val last = if (bob.replies == 0) "first call free" else "last call −${economy.lastCost.roundToInt()}"
             Text("+${economy.earningRate(s.smoothWatts, bob.onPace).roundToInt()}/s · −${economy.upkeep.roundToInt()}/s to stay on", style = Mono, color = InkMuted, fontSize = 18.sp)
             Text(last, style = Mono, color = InkMuted, fontSize = 18.sp)
-            Text("${s.smoothWatts.roundToInt()} W · ${formatSplit(s.speed)}/500m · ${s.spm.roundToInt()} spm", style = Mono, color = Ink, fontSize = 20.sp)
             Text("%.1f kJ given · on for %s".format(economy.joules / 1000, formatClock(bob.aliveSeconds)), style = Mono, color = InkMuted, fontSize = 18.sp)
 
             val pace = bob.pace
@@ -293,7 +296,7 @@ fun BobScreen(
 private fun PaceGauge(effort: Effort, clock: Double, pace: Pace, thinking: Pace, modifier: Modifier) {
     val measurer = rememberTextMeasurer()
     Canvas(modifier.padding(vertical = 24.dp)) {
-        drawPowerGauge(effort.meter(pace.band), top = 0f, bottom = size.height, left = 0f, width = 34f, clock = clock)
+        drawPowerGauge(effort.meter(pace.band), top = 0f, bottom = size.height, left = 0f, width = GaugeWidth.toPx(), clock = clock)
         val bandHeight = size.height / Band.entries.size
         Band.entries.forEach { band ->
             val lit = band == pace.band
@@ -306,7 +309,8 @@ private fun PaceGauge(effort: Effort, clock: Double, pace: Pace, thinking: Pace,
                 ),
             )
             val y = size.height - (band.ordinal + 0.5f) * bandHeight - label.size.height / 2
-            drawText(label, topLeft = Offset(64f, y))
+            // Clear of the pointers beside the ladder.
+            drawText(label, topLeft = Offset(GaugeWidth.toPx() + 36f, y))
         }
     }
 }

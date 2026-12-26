@@ -11,14 +11,17 @@ import kotlin.math.min
  * smoothed number feels sluggish, so there are two: [instant], which follows each stroke, and
  * [average], over [window] seconds (the profile's smoothing, 3–30 s), which decides the band.
  * While you're getting into a band (a new one, or with the battery flat) the average follows
- * over [FAST] seconds instead, so changing bands stays quick; so does it outside pieces, where
- * nothing is judged, so lining up in a rest for the band coming up doesn't leave the average
- * behind to leap when the piece starts.
+ * over [FAST] seconds instead, so changing bands stays quick without the marker leaping.
+ * Outside pieces, where nothing is judged, it follows over [BETWEEN] seconds, so it settles to
+ * nothing in a rest and isn't left behind to leap when the next piece starts.
  *
  * Being out of the band drains a [battery] rather than counting against you at once: full at the
  * start of each band, it empties over the profile's [Profile.battery] seconds out of it (the
  * grace setting) and refills at [CHARGE] of that rate in it, so holding the band two thirds of the
- * time keeps it up. Each game decides what a [flat] battery costs.
+ * time keeps it up. While your power is in the band but the average hasn't caught up yet
+ * ([arriving]: into a new band, or back after a dip), it counts as in the band, for the battery
+ * and time in band: you're there, the average just hasn't arrived. Each game decides
+ * what a [flat] battery costs.
  */
 class Effort(private val profile: Profile, var window: Double = DEFAULT_WINDOW) {
     private val tracker = BandTracker(profile)
@@ -40,9 +43,14 @@ class Effort(private val profile: Profile, var window: Double = DEFAULT_WINDOW) 
     /** 1 is full, 0 empty. */
     var battery = 1.0
         private set
-    /** Ran empty, and hasn't yet [settled][SETTLE] back in the band. */
+    /** Ran empty, and your power hasn't yet been back in the band for [SETTLE] seconds. */
     var flat = false
         private set
+    /** Your power is in the band, but the average is still on its way there. */
+    var arriving = false
+        private set
+    /** In the band, or [arriving] in it: what time in band counts. */
+    val counts: Boolean get() = inBand || arriving
     /** Whether the average is chasing your power quickly, to show it being pulled. */
     var catchingUp = true
         private set
@@ -51,6 +59,7 @@ class Effort(private val profile: Profile, var window: Double = DEFAULT_WINDOW) 
     private var working = false
     private var openTop = false
     private var inFor = 0.0
+    private var backFor = 0.0
     /** Seconds out of the band that empty a full battery; starts as the profile's, and Settings can change it. */
     var capacity = profile.battery
 
@@ -72,31 +81,41 @@ class Effort(private val profile: Profile, var window: Double = DEFAULT_WINDOW) 
             catchingUp = true
             inBand = false
             inFor = 0.0
+            backFor = 0.0
         }
         instant += (watts - instant) * min(1.0, dt / EASE)
         if (flat || !working) catchingUp = true
-        average += (watts - average) * min(1.0, dt / if (catchingUp) FAST else window)
+        val follow = when {
+            !working -> BETWEEN
+            catchingUp -> FAST
+            else -> window
+        }
+        average += (watts - average) * min(1.0, dt / follow)
         tracker.update(average)
-        val fraction = profile.fraction(average)
-        val slack = if (inBand) MARGIN else 0.0
-        inBand = when {
+        inBand = within(target, average, if (inBand) MARGIN else 0.0)
+        // You're there once the average has been in the band a moment and your power is near it
+        // too: passing through on the way past it isn't getting there.
+        inFor = if (inBand && near(target, instant)) inFor + dt else 0.0
+        if (inFor >= SETTLE) catchingUp = false
+        arriving = working && !inBand && within(target, instant, 0.0)
+        backFor = if (counts) backFor + dt else 0.0
+        if (backFor >= SETTLE) flat = false
+        battery = when {
+            !working -> 1.0
+            counts -> min(1.0, battery + CHARGE * dt / capacity)
+            else -> (battery - dt / capacity).coerceAtLeast(0.0)
+        }
+        if (battery == 0.0) flat = true
+    }
+
+    /** Whether [watts] is in [target] (above Rest, without one), or within [slack] of its edges. */
+    private fun within(target: Band?, watts: Double, slack: Double): Boolean {
+        val fraction = profile.fraction(watts)
+        return when {
             target == null -> fraction >= Band.UT2.floor - slack
             openTop || target == Band.AN -> fraction >= target.floor - slack
             else -> fraction >= target.floor - slack && fraction < target.ceiling + slack
         }
-        // You're there once the average has been in the band a moment and your power is near it
-        // too: passing through on the way past it isn't getting there.
-        inFor = if (inBand && near(target, instant)) inFor + dt else 0.0
-        if (inFor >= SETTLE) {
-            catchingUp = false
-            flat = false
-        }
-        battery = when {
-            !working -> 1.0
-            inBand -> min(1.0, battery + CHARGE * dt / capacity)
-            else -> (battery - dt / capacity).coerceAtLeast(0.0)
-        }
-        if (battery == 0.0) flat = true
     }
 
     private fun near(target: Band?, watts: Double): Boolean {
@@ -113,7 +132,9 @@ class Effort(private val profile: Profile, var window: Double = DEFAULT_WINDOW) 
         const val MAX_WINDOW = 30.0
         const val DEFAULT_WINDOW = 10.0
         /** Seconds the average follows over while you're getting into a band. */
-        const val FAST = 1.0
+        const val FAST = 3.0
+        /** Seconds the average follows over between pieces. */
+        const val BETWEEN = 1.0
         /** Seconds in the band that count as being there. */
         const val SETTLE = 1.0
         /** Seconds out of the band that empty a full battery, the grace setting's range. */
