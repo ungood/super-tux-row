@@ -1,4 +1,4 @@
-package name.onetrue.supertuxrower.ui
+package name.onetrue.supertuxrower.bob
 
 import android.graphics.Canvas
 import android.graphics.Typeface

@@ -1,6 +1,5 @@
-package name.onetrue.supertuxrower.ui
+package name.onetrue.supertuxrower.watch
 
-import android.media.AudioManager
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -8,28 +7,23 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import name.onetrue.supertuxrower.workout.WorkoutRunner
-import name.onetrue.supertuxrower.watch.WatchActions
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,14 +33,33 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import name.onetrue.supertuxrower.model.formatClock
 import name.onetrue.supertuxrower.model.formatSplit
-import name.onetrue.supertuxrower.model.penguinName
+import name.onetrue.supertuxrower.model.targetName
+import name.onetrue.supertuxrower.ui.Accent
+import name.onetrue.supertuxrower.ui.BAR_HEIGHT
+import name.onetrue.supertuxrower.ui.DarkBar
+import name.onetrue.supertuxrower.ui.Deep
+import name.onetrue.supertuxrower.ui.GameBar
+import name.onetrue.supertuxrower.ui.Ice
+import name.onetrue.supertuxrower.ui.Ink
+import name.onetrue.supertuxrower.ui.InkMuted
+import name.onetrue.supertuxrower.ui.Label
+import name.onetrue.supertuxrower.ui.Over
+import name.onetrue.supertuxrower.ui.PanelColor
+import name.onetrue.supertuxrower.ui.SettingsPanel
+import name.onetrue.supertuxrower.ui.Swatch
+import name.onetrue.supertuxrower.ui.SystemVolume
+import name.onetrue.supertuxrower.ui.color
+import name.onetrue.supertuxrower.ui.drawPowerGauge
+import name.onetrue.supertuxrower.ui.numbers
+import name.onetrue.supertuxrower.watch.WatchActions
 import name.onetrue.supertuxrower.watch.Watching
 import name.onetrue.supertuxrower.workout.Effort
 import name.onetrue.supertuxrower.workout.Phase
+import name.onetrue.supertuxrower.workout.WorkoutRunner
 import name.onetrue.supertuxrower.workout.WorkoutView
-import kotlin.math.roundToInt
 
 /** Heights and widths of the overlay's windows, which the service sizes. */
 const val WATCH_STRIP_DP = BAR_HEIGHT
@@ -138,7 +151,7 @@ private fun Finished(runner: WorkoutRunner, onKeepWatching: () -> Unit, onFinish
 private fun pausedBecause(v: WorkoutView): String? = when {
     v.phase == Phase.DONE -> null
     Watching.stopped -> "Take a stroke to carry on"
-    Watching.videoPaused -> v.piece?.band?.let { "Row in ${it.penguinName()} to recharge" } ?: "Row harder to recharge"
+    Watching.videoPaused -> v.piece?.takeIf { it.band != null }?.let { "Row in ${it.targetName()} to recharge" } ?: "Row harder to recharge"
     else -> null
 }
 
@@ -150,22 +163,13 @@ private fun pausedBecause(v: WorkoutView): String? = when {
 fun WatchMeter() {
     val v = Watching.view
     if (Watching.appInFront || v == null) return
-    val target = if (v.phase == Phase.WORK) v.piece?.band else null
-    val upcoming = when (v.phase) {
-        Phase.READY -> v.piece?.band
-        Phase.REST -> v.nextPiece?.band
-        else -> null
-    }
     // Only for the target's pulse and the upcoming band's blink.
     val clock by rememberInfiniteTransition(label = "meter").animateFloat(
         0f, 3600f, infiniteRepeatable(tween(3_600_000, easing = LinearEasing)), label = "clock",
     )
     val m = Watching.meter
     Canvas(Modifier.fillMaxSize()) {
-        drawPowerGauge(
-            m.average, target, top = 8f, bottom = size.height - 8f, left = 14.dp.toPx(), width = 28.dp.toPx(),
-            clock = clock.toDouble(), upcoming = upcoming, instant = m.instant, battery = m.battery, flat = m.flat,
-        )
+        drawPowerGauge(m, top = 8f, bottom = size.height - 8f, left = 14.dp.toPx(), width = 28.dp.toPx(), clock = clock.toDouble())
     }
 }
 
@@ -177,7 +181,7 @@ private fun Progress(v: WorkoutView) {
         Phase.WORK -> {
             Text("${v.pieceNumber}/${v.pieceCount}", style = numbers(24, color = InkMuted))
             Swatch(piece?.band)
-            Text(piece?.band?.penguinName() ?: "Free", style = numbers(26))
+            Text(piece?.targetName() ?: "Free", style = numbers(26))
             Text(v.goalLeft, style = numbers(30))
             v.pieceInBand?.let { Text("${(it * 100).roundToInt()}% in band", style = numbers(24, color = InkMuted)) }
         }
@@ -186,7 +190,7 @@ private fun Progress(v: WorkoutView) {
             Text(v.restLeft ?: "", style = numbers(30))
             v.nextPiece?.let {
                 Swatch(it.band)
-                Text("Next: ${it.band?.penguinName() ?: "Free"}", style = numbers(24, color = InkMuted))
+                Text("Next: ${it.targetName()}", style = numbers(24, color = InkMuted))
             }
         }
         Phase.DONE -> Text("Workout complete", style = numbers(28))

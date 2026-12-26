@@ -16,7 +16,7 @@ tools with mise or globally. Tasks live in the `justfile`:
 | `just sim` | Install and start on the simulated rower |
 | `just screenshot FILE` | Save the tablet's screen, to check UI changes by looking at them |
 | `just logs` | Follow the app's logcat |
-| `just do CMD` | Send a debug build a command (`profile Sim`, `workout 8x500m`, `pause`, `skip`, `back`, …; `just do help` lists them) and show the last `Nav` log lines |
+| `just do CMD` | Send a debug build a command (`profile Sim`, `workout surges 20`, `pause`, `skip`, `back`, …; `just do help` lists them) and show the last `Nav` log lines |
 | `just nav` | Follow screen changes, workout steps and button presses (log tag `Nav`) |
 | `just set-home` / `just restore-home` | Make the app the tablet's home app, or give home back to Android's launcher |
 
@@ -34,22 +34,24 @@ simulated rower (`idle off` starts it again), to see the video wait for you. Scr
 
 ## Architecture
 
-`android/app/src/main/java/name/onetrue/supertuxrower/`:
+`android/app/src/main/java/name/onetrue/supertuxrower/` is partitioned by domain: each game has
+its own package holding its logic and its screens, and what the games share lives in the common
+packages. Put game-specific code in its game's package, and anything two games use in a common one.
 
 | Package | Responsibility |
 |---|---|
-| (root) | `RowerHub` holds the rower and its source for the whole process, so they outlive the activity while a video plays |
+| (root) | The app shell: `MainActivity`, `DebugCommands`, and `RowerHub`, which holds the rower and its source for the whole process, so they outlive the activity while a video plays (and `steer`s the simulated rower to the workout) |
 | `sensor` | `S4Link` (USB serial), `Rower` (turns S4 lines into metrics), `RowerSources` (USB with reconnect watchdog; simulated rower) |
-| `model` | Bands, profiles (and their storage), workouts and the built-in library, rowing math |
-| `workout` | `WorkoutRunner`: steps through pieces and rests, time in band, forecasting; `BandTracker`; `Effort`, the power judge all three games and the meter share (instant and averaged power, the battery); `AutoPause` |
-| `game` | `CaveGame`: the cave game's logic, no drawing, including its terrain; `Sightings`: which giant passes when; `Synth`: the game's sounds, made from sine waves and noise; `CueGate` |
-| `bob` | Sudo Ergo Es. Pure: `TokenEconomy`, `WakePlanner`, `Terminal` (Claude Code–style output as VT100 bytes), `Challenge`, `Pace`, `Prompts` (Bob's system prompts, markdown in `src/main/resources/bob`), and Escape's simulated computer (`Machine`, `World`, `Shell`, `Commands`). Android: `BobAgent` (the Claude agent loop via the Anthropic Java SDK), `Voice` (text-to-speech that the typing follows; its rate controller `VoicePacing` is pure) and `BobTools` (bash on the machine, notebook, challenges, pace, server-side code execution and web tools) |
-| `watch` | Row to a video: `WatchService`, a foreground service that runs the workout while a video app is in front, pauses and plays it with media keys (the decision is `workout.AutoPause`, which is pure) and draws `ui.WatchOverlay` over it |
-| `ui` | Compose screens: games and modes (`GameScreens`), Tux Row 2D (`WorkoutScreen`, `GameScene` draws `CaveGame`; the creatures are in `CaveLife`, `CaveFloor`, `CaveWater` and `CaveGiants`, the easter eggs in `CaveBuried`; `GameAudio` plays `Synth`'s sounds), Sudo Ergo Es (`BobScreen`, `TerminalScreen` draws Termux's emulator) |
+| `model` | Bands, profiles (and their storage), workouts, formats and the built-in library, rowing math |
+| `workout` | `WorkoutRunner`: steps through pieces and rests, time in band, forecasting; `BandTracker`; `Effort`, the power judge all three games share (instant and averaged power, the battery); `PowerMeter`, what the meter shows; `AutoPause` |
+| `ui` | Shared Compose UI, the same in every game: `Theme`, `PowerGauge` (the power meter), `GameBar` (the top bar and settings panel), the smoothing and grace sliders, the game and workout pickers (`GameScreens`), profiles, the summary and loading screens |
+| `tuxrow` | Tux Row 2D. Pure: `CaveGame` (the game's logic and terrain), `Course`, `Sightings` (which giant passes when), `Synth` (its sounds, from sine waves and noise), `CueGate`. Compose: `WorkoutScreen`, `GameScene` (draws `CaveGame`), the art in `CaveArt`, creatures in `CaveLife`, `CaveFloor`, `CaveWater` and `CaveGiants`, easter eggs in `CaveBuried`; `GameAudio` plays `Synth`'s sounds |
+| `bob` | Sudo Ergo Es. Pure: `TokenEconomy`, `WakePlanner`, `Terminal` (Claude Code–style output as VT100 bytes), `Challenge`, `Pace`, `Prompts` (Bob's system prompts, markdown in `src/main/resources/bob`), and Escape's simulated computer (`Machine`, `World`, `Shell`, `Commands`). Android: `BobAgent` (the Claude agent loop via the Anthropic Java SDK), `Voice` (text-to-speech that the typing follows; its rate controller `VoicePacing` is pure), `BobTools` (bash on the machine, notebook, challenges, pace, server-side code execution and web tools), `BobScreen` and `TerminalScreen` (draws Termux's emulator) |
+| `watch` | Row to a video: `WatchService`, a foreground service that runs the workout while a video app is in front, pauses and plays it with media keys (the decision is `workout.AutoPause`, which is pure) and draws `WatchScreens`' overlay over it |
 
-Keep `model`, `workout`, `game` and `Rower` free of Android framework calls so they stay
-unit-testable on the JVM. `Rower.handle` and `Rower.snapshot` take an explicit `now`; tests
-pass it rather than relying on `SystemClock`.
+Keep `model`, `workout`, `Rower` and each game's pure files free of Android framework calls so
+they stay unit-testable on the JVM. `Rower.handle` and `Rower.snapshot` take an explicit `now`;
+tests pass it rather than relying on `SystemClock`.
 
 ## Domain facts that matter
 

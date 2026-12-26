@@ -31,8 +31,9 @@ last profile used.
 | Launch | AN | over 100% |
 
 **Tux Row 2D** is the first game; its modes are the workouts. **Workouts** are pieces with a goal (time, distance or calories), a target band and an
-optional stroke rate, with rests in between: for example `4 × (1000m Surge, 5:00 rest)`. Ten
-classics are built in, from a 5-minute taster to a 2k test.
+optional stroke rate, with rests in between: for example `4 × (1000m Surge+, 5:00 rest)`. You
+pick a length (5 to 60 minutes), then a format (steady, surges, sprints, a pyramid, …) built to
+fill it.
 
 **The cave.** Your boat speed carries Tux forward; your power sets how fast he climbs or sinks
 (Glide is level). While you're in the target band he's gently kept in the middle; drift out of
@@ -82,7 +83,7 @@ there's a slider in each game too), and it's what judges the band. A trail betwe
 which way you're pulling the average. When you're getting into a band, at the start of a piece or
 after a lapse, the average follows quickly whatever the smoothing. The target band is a
 **battery**: it glows full at the start of each band, fades as you spend time out of it (5 s
-empties it; the profile's difficulty sets 3–15 s) and refills at half that rate in it. Flat, its
+empties it; the profile's grace setting sets 3–15 s) and refills at half that rate in it. Flat, its
 outline blinks and it costs you: the video pauses, Tux loses the pull that keeps him off the walls, and Bob's
 on-pace bonus stops, until you've settled back in the band.
 

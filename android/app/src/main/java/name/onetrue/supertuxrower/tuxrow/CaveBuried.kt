@@ -1,4 +1,4 @@
-package name.onetrue.supertuxrower.ui
+package name.onetrue.supertuxrower.tuxrow
 
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset

@@ -1,41 +1,33 @@
-package name.onetrue.supertuxrower.ui
+package name.onetrue.supertuxrower.tuxrow
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
-import name.onetrue.supertuxrower.game.CaveGame
-import name.onetrue.supertuxrower.game.Cue
-import name.onetrue.supertuxrower.model.Band
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
-
-/** [colour] with its saturation gone, at the same lightness. */
-private fun grey(colour: Color): Color {
-    val l = 0.3f * colour.red + 0.59f * colour.green + 0.11f * colour.blue
-    return Color(l, l, l, colour.alpha)
-}
+import name.onetrue.supertuxrower.tuxrow.CaveGame
+import name.onetrue.supertuxrower.tuxrow.Cue
+import name.onetrue.supertuxrower.ui.drawPowerGauge
+import name.onetrue.supertuxrower.workout.PowerMeter
 
 /** The art for each kind of drifting food. */
 private val FoodArt = mapOf(
@@ -51,9 +43,8 @@ private val FoodArt = mapOf(
 fun GameScene(
     game: CaveGame,
     frame: () -> Long,
-    target: Band?,
+    meter: () -> PowerMeter,
     modifier: Modifier,
-    upcoming: Band? = null,
     onCue: (Cue, Int) -> Unit = { _, _ -> },
 ) {
     val measurer = rememberTextMeasurer()
@@ -152,12 +143,7 @@ fun GameScene(
             if (shake > 0f) drawRect(Color(0xFFFF5252).copy(alpha = 0.18f * shake / 14f), Offset(-40f, -40f), Size(size.width + 80f, size.height + 80f))
         }
 
-        val effort = game.effort
-        drawPowerGauge(
-            effort?.averagePosition?.toFloat() ?: game.gauge.toFloat(), target, top = 24f, bottom = size.height - 24f,
-            clock = clock, upcoming = upcoming, instant = effort?.instantPosition?.toFloat(),
-            battery = effort?.battery?.toFloat(), flat = effort?.flat == true,
-        )
+        drawPowerGauge(meter(), top = 24f, bottom = size.height - 24f, clock = clock)
     }
 }
 
@@ -212,114 +198,3 @@ private fun DrawScope.drawBoost(at: Offset, strength: Float, clock: Double) {
     }
 }
 
-/**
- * A slim ladder of the bands, with your power and the target band marked, and the band coming up
- * after a rest ([upcoming]) dashed. [position] runs from 0
- * (bottom of rest) to 6 (top of the last band), as [Band.position] gives it. [clock], if given,
- * makes the target band pulse.
- *
- * With an [Effort][name.onetrue.supertuxrower.workout.Effort], [position] is its average, which
- * judges the band; [instant] is a smaller pointer that follows each stroke, with a trail from the
- * average showing which way it's being pulled; and the target band shows the [battery] (0–1):
- * full colour charged, fading halfway to grey as it drains, its outline blinking when [flat].
- */
-internal fun DrawScope.drawPowerGauge(
-    position: Float, target: Band?, top: Float, bottom: Float, left: Float = 24f, width: Float = 22f, clock: Double = 0.0,
-    upcoming: Band? = null, instant: Float? = null, battery: Float? = null, flat: Boolean = false,
-) {
-    val bandHeight = (bottom - top) / Band.entries.size
-    val markerY = (bottom - position * bandHeight).coerceIn(top, bottom)
-    val pad = 6f
-    // A frosted frame to sit the ladder in.
-    drawRoundRect(Deep.copy(alpha = 0.55f), Offset(left - pad, top - pad), Size(width + pad * 2, bottom - top + pad * 2), CornerRadius(12f))
-    drawRoundRect(Color.White.copy(alpha = 0.35f), Offset(left - pad, top - pad), Size(width + pad * 2, bottom - top + pad * 2), CornerRadius(12f), style = Stroke(width = 2f))
-
-    val pulse = (0.5f + 0.5f * sin(clock * 4).toFloat())
-    Band.entries.forEach { band ->
-        val bandTop = bottom - (band.ordinal + 1) * bandHeight
-        val lit = band == target
-        // The target band is the battery: its colour fades towards grey, and its glow with it, but
-        // only halfway, so an empty band is still plainly the band it is.
-        val charge = if (lit) (battery ?: 1f).coerceIn(0f, 1f) else 1f
-        val colour = if (lit) lerp(grey(band.color()), band.color(), 0.5f + 0.5f * charge) else band.color()
-        val segment = Offset(left, bandTop + 2f)
-        val segmentSize = Size(width, bandHeight - 4f)
-        if (lit) drawRoundRect(colour.copy(alpha = (0.25f + 0.2f * pulse) * charge), Offset(left - 5f, bandTop - 3f), Size(width + 10f, bandHeight + 6f), CornerRadius(10f))
-        drawRoundRect(
-            Brush.horizontalGradient(
-                listOf(colour.copy(alpha = if (lit) 0.65f + 0.35f * charge else 0.35f), colour.copy(alpha = if (lit) 0.45f + 0.3f * charge else 0.2f)),
-                startX = left, endX = left + width,
-            ),
-            segment, segmentSize, CornerRadius(6f),
-        )
-        // Your power fills the ladder from the bottom, brighter than the band behind it.
-        val filled = (bandTop + bandHeight - 2f - markerY).coerceIn(0f, segmentSize.height)
-        if (filled > 0f) {
-            drawRoundRect(colour.copy(alpha = 0.9f), Offset(left + 4f, segment.y + segmentSize.height - filled), Size(width - 8f, filled), CornerRadius(4f))
-        }
-        if (lit) {
-            val blink = !flat || (clock * 2) % 1.0 < 0.5
-            drawRoundRect(Color.White.copy(alpha = if (blink) 1f else 0.25f), segment, segmentSize, CornerRadius(6f), style = Stroke(width = 2.5f))
-        }
-        // The band coming up after a rest has a steady dashed edge, so you can get ready for it.
-        // Steady, because blinking means a flat battery.
-        if (band == upcoming && band != target) {
-            drawRoundRect(colour.copy(alpha = 0.45f), Offset(left - 5f, bandTop - 3f), Size(width + 10f, bandHeight + 6f), CornerRadius(10f))
-            drawRoundRect(
-                Color.White, Offset(left - 5f, bandTop - 3f), Size(width + 10f, bandHeight + 6f), CornerRadius(10f),
-                style = Stroke(width = 2.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))),
-            )
-        }
-    }
-
-    // The pull: a trail from the average towards your power right now, brighter the further apart.
-    val instantY = instant?.let { (bottom - it * bandHeight).coerceIn(top, bottom) }
-    if (instantY != null) {
-        val gap = kotlin.math.abs(instantY - markerY)
-        // Lightened, so even Rest's grey shows against the water.
-        val colour = lerp(Band.entries[instant.toInt().coerceIn(0, Band.entries.lastIndex)].color(), Color.White, 0.35f)
-        val strength = (gap / bandHeight).coerceIn(0f, 1f)
-        if (gap > 2f) {
-            drawLine(
-                Brush.verticalGradient(listOf(colour.copy(alpha = 0.15f), colour.copy(alpha = 0.6f + 0.4f * strength)), startY = markerY, endY = instantY),
-                Offset(left + width + 12f, markerY), Offset(left + width + 12f, instantY), 8f + 6f * strength, StrokeCap.Round,
-            )
-        }
-    }
-
-    // The marker: a line across the ladder and a glowing pointer.
-    val here = Band.entries[position.toInt().coerceIn(0, Band.entries.lastIndex)].color()
-    drawLine(Color.White, Offset(left - 4f, markerY), Offset(left + width + 4f, markerY), 3f)
-    drawCircle(here.copy(alpha = 0.35f), 18f, Offset(left + width + 14f, markerY))
-    drawPath(
-        Path().apply {
-            moveTo(left + width + 4f, markerY)
-            lineTo(left + width + 24f, markerY - 12f)
-            lineTo(left + width + 24f, markerY + 12f)
-            close()
-        },
-        Color.White,
-    )
-    // Your power right now: a small pointer in its band's colour, over the trail.
-    if (instant != null && instantY != null) {
-        val colour = Band.entries[instant.toInt().coerceIn(0, Band.entries.lastIndex)].color()
-        drawPath(
-            Path().apply {
-                moveTo(left + width + 6f, instantY)
-                lineTo(left + width + 20f, instantY - 8f)
-                lineTo(left + width + 20f, instantY + 8f)
-                close()
-            },
-            colour,
-        )
-        drawPath(
-            Path().apply {
-                moveTo(left + width + 6f, instantY)
-                lineTo(left + width + 20f, instantY - 8f)
-                lineTo(left + width + 20f, instantY + 8f)
-                close()
-            },
-            Deep, style = Stroke(width = 2f),
-        )
-    }
-}

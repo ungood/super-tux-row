@@ -12,10 +12,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import name.onetrue.supertuxrower.model.Formats
+import name.onetrue.supertuxrower.model.Profile
+import name.onetrue.supertuxrower.model.Workout
 
 /**
  * Debug builds take commands over adb, so a script can drive the app without tapping at screen
- * coordinates (`just do workout 8x500m`). Each screen collects [commands] and acts on its own
+ * coordinates (`just do workout surges 20`). Each screen collects [commands] and acts on its own
  * ones; results and screen changes go to the [NAV] log.
  */
 object DebugCommands {
@@ -47,5 +50,16 @@ object DebugCommands {
     }
 }
 
-/** Workout names are matched loosely: case, spaces and "x" for "×" don't matter. */
+/** Format names are matched loosely: case, spaces and "x" for "×" don't matter. */
 internal fun looseName(name: String) = name.lowercase().replace("×", "x").filterNot { it.isWhitespace() }
+
+/**
+ * A workout from a command's argument: a format and a length in minutes, as in `surges 20`;
+ * without a length, the picker's default. Null if there's no such format.
+ */
+internal fun commandWorkout(arg: String, profile: Profile): Workout? {
+    val minutes = arg.substringAfterLast(' ').toIntOrNull()
+    val name = if (minutes != null) arg.substringBeforeLast(' ') else arg
+    val format = Formats.all.firstOrNull { looseName(it.name) == looseName(name) } ?: return null
+    return format.workout(minutes ?: Formats.DEFAULT_LENGTH, profile)
+}

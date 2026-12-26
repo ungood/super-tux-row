@@ -23,7 +23,12 @@ data class Piece(
     val rate: IntRange? = null,
     val rest: Rest = Rest.None,
     val tag: Tag = Tag.WORK,
+    /** Rowing above the band counts as in it too: the band is a floor to stay over. */
+    val openTop: Boolean = false,
 )
+
+/** The piece's target as the penguin games name it: "Chase", "Chase+" if anything above counts too, or "Free". */
+fun Piece.targetName(): String = band?.let { it.penguinName() + if (openTop && it != Band.AN) "+" else "" } ?: "Free"
 
 data class Workout(val name: String, val notation: String, val pieces: List<Piece>)
 
@@ -53,50 +58,3 @@ fun Rest.estimatedSeconds(): Double = when (this) {
     is Rest.Time -> seconds.toDouble()
 }
 
-object Library {
-    private fun warmUp(seconds: Int) = Piece(Goal.Time(seconds), Band.UT2, tag = Tag.WARM_UP)
-    private fun coolDown(seconds: Int) = Piece(Goal.Time(seconds), Band.UT2, tag = Tag.COOL_DOWN)
-
-    val workouts = listOf(
-        Workout(
-            "Taster",
-            "1:00 Drift; 3 × (0:40 Surge, 0:20 rest); 1:00 Drift",
-            listOf(warmUp(60)) +
-                repeat(3, Piece(Goal.Time(40), Band.TR, rest = Rest.Time(20))) +
-                coolDown(60),
-        ),
-        Workout("Just row", "Open, no target", listOf(Piece(Goal.Open, null))),
-        Workout("Steady 30", "30:00 Glide, rate 19–21", listOf(Piece(Goal.Time(30 * 60), Band.UT1, rate = 19..21))),
-        Workout("Recovery 20", "20:00 Drift", listOf(Piece(Goal.Time(20 * 60), Band.UT2))),
-        Workout(
-            "4 × 1000m",
-            "4 × (1000m Surge, 5:00 rest)",
-            listOf(warmUp(5 * 60)) + repeat(4, Piece(Goal.Distance(1000), Band.TR, rest = Rest.Time(5 * 60))) + coolDown(5 * 60),
-        ),
-        Workout(
-            "8 × 500m",
-            "8 × (500m Surge, 1:30 rest)",
-            listOf(warmUp(5 * 60)) + repeat(8, Piece(Goal.Distance(500), Band.TR, rest = Rest.Time(90))) + coolDown(5 * 60),
-        ),
-        Workout(
-            "Pyramid",
-            "250 / 500 / 750 / 1000 / 750 / 500 / 250m Surge",
-            listOf(warmUp(5 * 60)) +
-                listOf(250, 500, 750, 1000, 750, 500, 250).map {
-                    Piece(Goal.Distance(it), Band.TR, rest = Rest.Time(it * 60 / 250))
-                } +
-                coolDown(5 * 60),
-        ),
-        Workout(
-            "20 × 1:00",
-            "20 × (1:00 Launch, 1:00 rest)",
-            listOf(warmUp(5 * 60)) + repeat(20, Piece(Goal.Time(60), Band.AN, rest = Rest.Time(60))) + coolDown(5 * 60),
-        ),
-        Workout(
-            "Chase intervals",
-            "5 × (3:00 Chase, rest until ready)",
-            listOf(warmUp(5 * 60)) + repeat(5, Piece(Goal.Time(180), Band.AT, rest = Rest.UntilReady)) + coolDown(5 * 60),
-        ),
-        Workout("2k test", "2000m, all out", listOf(warmUp(5 * 60), Piece(Goal.Distance(2000), null, rest = Rest.UntilReady), coolDown(5 * 60))),
-    )
-}

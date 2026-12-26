@@ -36,17 +36,14 @@ import name.onetrue.supertuxrower.MainActivity
 import name.onetrue.supertuxrower.NAV
 import name.onetrue.supertuxrower.R
 import name.onetrue.supertuxrower.RowerHub
-import name.onetrue.supertuxrower.model.Library
+import name.onetrue.supertuxrower.model.Formats
 import name.onetrue.supertuxrower.model.ProfileStore
 import name.onetrue.supertuxrower.sensor.SimRowerSource
+import name.onetrue.supertuxrower.steer
 import name.onetrue.supertuxrower.ui.AppTheme
-import name.onetrue.supertuxrower.ui.WATCH_METER_DP
-import name.onetrue.supertuxrower.ui.WATCH_STRIP_DP
-import name.onetrue.supertuxrower.ui.WatchMeter
-import name.onetrue.supertuxrower.ui.WatchOverlay
-import name.onetrue.supertuxrower.ui.steer
 import name.onetrue.supertuxrower.workout.AutoPause
 import name.onetrue.supertuxrower.workout.Phase
+import name.onetrue.supertuxrower.workout.PowerMeter
 import name.onetrue.supertuxrower.workout.VideoCommand
 import name.onetrue.supertuxrower.workout.WorkoutRunner
 import name.onetrue.supertuxrower.workout.WorkoutView
@@ -60,7 +57,7 @@ object Watching {
     /** The battery ran flat, so the video is waiting for you to settle back in the band. */
     var videoPaused by mutableStateOf(false)
     /** The power meter's reading, from the workout's [name.onetrue.supertuxrower.workout.Effort]. */
-    var meter by mutableStateOf(Meter())
+    var meter by mutableStateOf(PowerMeter())
     /** The overlay hides while the app itself is in front. */
     var appInFront by mutableStateOf(true)
     /** Paused from the bar (or by Settings): the video and the clock wait until you resume. */
@@ -82,7 +79,6 @@ interface WatchActions {
 }
 
 /** What the power meter shows, on the band scale (0–6). */
-data class Meter(val average: Float = 0f, val instant: Float = 0f, val battery: Float = 1f, val flat: Boolean = false)
 
 /**
  * Runs a workout while a video app is in front: steps the [WorkoutRunner], pauses the video when
@@ -144,8 +140,7 @@ class WatchService : Service(), WatchActions {
         (RowerHub.source as? SimRowerSource)?.let { steer(it, runner) }
         Watching.stopped = auto.stopped
         Watching.videoPaused = auto.videoPaused
-        val e = runner.effort
-        Watching.meter = Meter(e.averagePosition.toFloat(), e.instantPosition.toFloat(), e.battery.toFloat(), e.flat)
+        Watching.meter = runner.meter()
         Watching.view = runner.view()
         val step = "${runner.phase} ${runner.index + 1}/${runner.workout.pieces.size} ${runner.piece?.band?.name ?: "free"}"
         if (step != logged) {
@@ -231,8 +226,7 @@ class WatchService : Service(), WatchActions {
     /** After the stats, carry on watching as Just row, with this workout's settings. */
     override fun keepWatching() {
         val done = Watching.runner ?: return
-        val justRow = Library.workouts.first { it.name == "Just row" }
-        Watching.runner = WorkoutRunner(justRow, done.profile).also {
+        Watching.runner = WorkoutRunner(Formats.openRow, done.profile).also {
             it.effort.window = done.effort.window
             it.effort.capacity = done.effort.capacity
             Watching.view = it.view()

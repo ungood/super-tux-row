@@ -15,9 +15,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import name.onetrue.supertuxrower.bob.BobTools
+import kotlinx.coroutines.delay
 import name.onetrue.supertuxrower.bob.BobMode
-import name.onetrue.supertuxrower.model.Library
+import name.onetrue.supertuxrower.bob.BobScreen
+import name.onetrue.supertuxrower.bob.BobTools
+import name.onetrue.supertuxrower.model.Formats
 import name.onetrue.supertuxrower.model.Profile
 import name.onetrue.supertuxrower.model.ProfileStore
 import name.onetrue.supertuxrower.model.Workout
@@ -25,27 +27,25 @@ import name.onetrue.supertuxrower.sensor.Rower
 import name.onetrue.supertuxrower.sensor.RowerSource
 import name.onetrue.supertuxrower.sensor.SimRowerSource
 import name.onetrue.supertuxrower.sensor.UsbRowerSource
+import name.onetrue.supertuxrower.tuxrow.DrifterNames
+import name.onetrue.supertuxrower.tuxrow.FloorKindNames
+import name.onetrue.supertuxrower.tuxrow.GiantNames
+import name.onetrue.supertuxrower.tuxrow.MidwaterNames
+import name.onetrue.supertuxrower.tuxrow.Summon
+import name.onetrue.supertuxrower.tuxrow.WorkoutScreen
 import name.onetrue.supertuxrower.ui.AppTheme
-import name.onetrue.supertuxrower.ui.BobScreen
-import name.onetrue.supertuxrower.ui.LoadingScreen
 import name.onetrue.supertuxrower.ui.BobModesScreen
 import name.onetrue.supertuxrower.ui.GamesScreen
-import name.onetrue.supertuxrower.ui.WatchingScreen
-import name.onetrue.supertuxrower.ui.WorkoutsScreen
+import name.onetrue.supertuxrower.ui.LoadingScreen
 import name.onetrue.supertuxrower.ui.ProfileEditor
 import name.onetrue.supertuxrower.ui.ProfilesScreen
 import name.onetrue.supertuxrower.ui.SummaryScreen
-import name.onetrue.supertuxrower.ui.Summon
-import name.onetrue.supertuxrower.ui.DrifterNames
-import name.onetrue.supertuxrower.ui.FloorKindNames
-import name.onetrue.supertuxrower.ui.GiantNames
-import name.onetrue.supertuxrower.ui.MidwaterNames
-import name.onetrue.supertuxrower.ui.WorkoutScreen
+import name.onetrue.supertuxrower.ui.WorkoutsScreen
 import name.onetrue.supertuxrower.watch.WatchService
 import name.onetrue.supertuxrower.watch.Watching
+import name.onetrue.supertuxrower.watch.WatchingScreen
 import name.onetrue.supertuxrower.workout.Phase
 import name.onetrue.supertuxrower.workout.WorkoutRunner
-import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -243,12 +243,12 @@ private fun App(
                 p == null && verb != "help" -> Log.i(NAV, "Pick a profile first: profile <name>")
                 verb == "games" -> screen = Screen.Games
                 verb == "tuxrow" -> screen = Screen.TuxRowModes
-                verb == "watch" && p != null -> Library.workouts.firstOrNull { looseName(it.name) == looseName(arg) }?.let(::watch)
-                    ?: Log.i(NAV, "No workout called $arg: ${Library.workouts.joinToString { it.name }}")
-                verb == "workout" && p != null -> Library.workouts.firstOrNull { looseName(it.name) == looseName(arg) }
+                verb == "watch" && p != null -> commandWorkout(arg, p)?.let(::watch)
+                    ?: Log.i(NAV, "No format called $arg: ${Formats.all.joinToString { it.name }}")
+                verb == "workout" && p != null -> commandWorkout(arg, p)
                     ?.let { screen = Screen.Rowing(WorkoutRunner(it, p)) }
-                    ?: Log.i(NAV, "No workout called $arg: ${Library.workouts.joinToString { it.name }}")
-                else -> Log.i(NAV, (if (verb == "help") "Commands:" else "Unknown command $cmd. Try:") + " profile <name>, games, tuxrow, workout <name>, watch <workout>, video, idle [off], back, giant <kind>, show <kind|off>, light <0-1|off>, eat <fish|gold|jelly|comb|seahorse|puffer>, volume <0-100>, " +
+                    ?: Log.i(NAV, "No format called $arg: ${Formats.all.joinToString { it.name }}")
+                else -> Log.i(NAV, (if (verb == "help") "Commands:" else "Unknown command $cmd. Try:") + " profile <name>, games, tuxrow, workout <format> [minutes], watch <format> [minutes], video, idle [off], back, giant <kind>, show <kind|off>, light <0-1|off>, eat <fish|gold|jelly|comb|seahorse|puffer>, volume <0-100>, " +
                     "sim, rower, ${DebugCommands.WORKOUT.joinToString()}")
             }
         }

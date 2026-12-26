@@ -1,12 +1,11 @@
-package name.onetrue.supertuxrower.ui
+package name.onetrue.supertuxrower.bob
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,20 +49,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import name.onetrue.supertuxrower.bob.BobAgent
 import name.onetrue.supertuxrower.bob.BobMode
 import name.onetrue.supertuxrower.bob.Pace
 import name.onetrue.supertuxrower.bob.Terminal
 import name.onetrue.supertuxrower.model.Band
 import name.onetrue.supertuxrower.model.Profile
-import name.onetrue.supertuxrower.workout.Effort
 import name.onetrue.supertuxrower.model.formatClock
 import name.onetrue.supertuxrower.model.formatSplit
 import name.onetrue.supertuxrower.model.penguinName
 import name.onetrue.supertuxrower.sensor.Rower
 import name.onetrue.supertuxrower.sensor.SimRowerSource
-import kotlin.math.roundToInt
-import kotlin.math.sin
+import name.onetrue.supertuxrower.ui.DarkBar
+import name.onetrue.supertuxrower.ui.GameBar
+import name.onetrue.supertuxrower.ui.Ink
+import name.onetrue.supertuxrower.ui.InkMuted
+import name.onetrue.supertuxrower.ui.SettingsPanel
+import name.onetrue.supertuxrower.ui.SimulatedBadge
+import name.onetrue.supertuxrower.ui.SystemVolume
+import name.onetrue.supertuxrower.ui.color
+import name.onetrue.supertuxrower.ui.drawPowerGauge
+import name.onetrue.supertuxrower.ui.numbers
+import name.onetrue.supertuxrower.workout.Effort
+import name.onetrue.supertuxrower.workout.meter
 
 private val Amber = Color(0xFFFFD36B)
 private val Screen = Color(0xFF07090E)
@@ -282,10 +293,7 @@ fun BobScreen(
 private fun PaceGauge(effort: Effort, clock: Double, pace: Pace, thinking: Pace, modifier: Modifier) {
     val measurer = rememberTextMeasurer()
     Canvas(modifier.padding(vertical = 24.dp)) {
-        drawPowerGauge(
-            effort.averagePosition.toFloat(), pace.band, top = 0f, bottom = size.height, left = 0f, width = 34f, clock = clock,
-            instant = effort.instantPosition.toFloat(), battery = effort.battery.toFloat(), flat = effort.flat,
-        )
+        drawPowerGauge(effort.meter(pace.band), top = 0f, bottom = size.height, left = 0f, width = 34f, clock = clock)
         val bandHeight = size.height / Band.entries.size
         Band.entries.forEach { band ->
             val lit = band == pace.band

@@ -10,6 +10,7 @@ import name.onetrue.supertuxrower.model.repeat
 import name.onetrue.supertuxrower.testProfile
 import name.onetrue.supertuxrower.wattsFor
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -66,6 +67,48 @@ class WorkoutRunnerTest {
         runner.row(rower, 1.0)
         assertTrue("distance ${runner.distance}", runner.distance - distance in 0.0..10.0)
         assertEquals(Phase.WORK, runner.phase)
+    }
+
+    @Test
+    fun `paused, the meter and the battery hold still`() {
+        val workout = Workout("1 min", "1 min", listOf(Piece(Goal.Time(60), Band.TR)))
+        val runner = WorkoutRunner(workout, testProfile)
+        val rower = FakeRower(watts = testProfile.wattsFor(Band.TR))
+        runner.row(rower, 15.0)
+        rower.watts = testProfile.wattsFor(Band.UT2)
+        runner.row(rower, 10.0)
+        val battery = runner.effort.battery
+        val average = runner.effort.average
+        assertTrue(battery < 1.0)
+        runner.paused = true
+        rower.watts = 0.0
+        runner.row(rower, 30.0)
+        assertEquals(battery, runner.effort.battery, 0.0)
+        assertEquals(average, runner.effort.average, 0.0)
+    }
+
+    @Test
+    fun `the meter shows the next band once it's ten seconds away`() {
+        val workout = Workout(
+            "Steps", "",
+            listOf(Piece(Goal.Time(30), Band.UT2), Piece(Goal.Time(20), Band.TR, rest = Rest.Time(30)), Piece(Goal.Time(20), Band.TR)),
+        )
+        val runner = WorkoutRunner(workout, testProfile)
+        val rower = FakeRower(watts = testProfile.wattsFor(Band.UT2))
+        runner.row(rower, 3.0)
+        assertEquals(Phase.WORK, runner.phase)
+        runner.row(rower, 5.0)
+        assertNull(runner.meter().upcoming)
+        runner.row(rower, 20.0)
+        assertEquals(Band.TR, runner.meter().upcoming)
+        assertFalse(runner.meter().resting)
+        // In the rest the ladder greys out, and the same band comes up again near its end.
+        runner.row(rower, 25.0)
+        assertEquals(Phase.REST, runner.phase)
+        assertTrue(runner.meter().resting)
+        assertNull(runner.meter().upcoming)
+        runner.row(rower, 22.0)
+        assertEquals(Band.TR, runner.meter().upcoming)
     }
 
     @Test

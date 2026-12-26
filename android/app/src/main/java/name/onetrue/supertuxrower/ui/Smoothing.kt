@@ -4,14 +4,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import name.onetrue.supertuxrower.workout.Effort
 import kotlin.math.roundToInt
@@ -43,14 +40,14 @@ fun smoothingText(seconds: Double) = "${seconds.roundToInt()} s · " + when {
     else -> "forgiving"
 }
 
-/** Difficulty: how many seconds out of the band empty the battery, 3–15. */
+/** Grace: how many seconds out of the band empty the battery, 3–15. */
 @Composable
-fun DifficultySlider(seconds: Double, onChange: (Double) -> Unit, modifier: Modifier = Modifier) {
+fun GraceSlider(seconds: Double, onChange: (Double) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            Text("DIFFICULTY", color = InkMuted, fontSize = 14.sp, letterSpacing = 2.sp)
+            Text("GRACE", color = InkMuted, fontSize = 14.sp, letterSpacing = 2.sp)
             Spacer(Modifier.weight(1f))
-            Text("battery lasts ${seconds.roundToInt()} s out of the band", style = numbers(18))
+            Text("${seconds.roundToInt()} s of grace when out of band", style = numbers(18))
         }
         Slider(
             seconds.toFloat(), { onChange(it.roundToInt().toDouble()) },

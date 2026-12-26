@@ -1,4 +1,4 @@
-package name.onetrue.supertuxrower.ui
+package name.onetrue.supertuxrower.tuxrow
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -11,9 +11,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
-import name.onetrue.supertuxrower.game.Cue
+import name.onetrue.supertuxrower.tuxrow.Cue
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin

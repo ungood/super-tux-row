@@ -159,7 +159,7 @@ fun ProfileEditor(initial: Profile?, onSave: (Profile) -> Unit, onDelete: (() ->
                 color = InkMuted, style = MaterialTheme.typography.bodyMedium,
             )
 
-            DifficultySlider(battery, { battery = it }, Modifier.fillMaxWidth())
+            GraceSlider(battery, { battery = it }, Modifier.fillMaxWidth())
             Text(
                 "The target band glows while you have charge and greys as you lose it. Out of the band the charge lasts this long; back in, it refills in twice that. A smaller battery is harder, but quicker to refill.",
                 color = InkMuted, style = MaterialTheme.typography.bodyMedium,

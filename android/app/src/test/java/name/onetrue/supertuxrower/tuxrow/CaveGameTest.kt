@@ -1,8 +1,8 @@
-package name.onetrue.supertuxrower.game
+package name.onetrue.supertuxrower.tuxrow
 
 import name.onetrue.supertuxrower.FakeRower
 import name.onetrue.supertuxrower.model.Band
-import name.onetrue.supertuxrower.model.Library
+import name.onetrue.supertuxrower.model.Formats
 import name.onetrue.supertuxrower.model.Steering
 import name.onetrue.supertuxrower.testProfile
 import name.onetrue.supertuxrower.wattsFor
@@ -15,7 +15,9 @@ import kotlin.math.abs
 
 class CaveGameTest {
     private val dt = 1.0 / 30
-    private val taster = Library.workouts.first { it.name == "Taster" }
+    private val taster = format("Surges").workout(10, testProfile)
+
+    private fun format(name: String) = Formats.all.first { it.name == name }
 
     /** A game whose first 800 m all have a floor, to bonk on. */
     private fun gameWithFloor() = (0..500).map { CaveGame(kotlin.random.Random(it)) }
@@ -47,8 +49,8 @@ class CaveGameTest {
     }
 
     @Test
-    fun `every built-in workout with an end, rowed as written stays clear of the walls`() {
-        for (workout in Library.workouts.filter { it.name != "Just row" }) {
+    fun `every format, rowed as written, stays clear of the walls`() {
+        for (workout in Formats.all.flatMap { f -> listOf(10, 30).filter(f::fits).map { f.workout(it, testProfile) } }) {
             val runner = WorkoutRunner(workout, testProfile)
             val game = CaveGame()
             val rower = FakeRower(watts = testProfile.wattsFor(Band.UT2))
@@ -335,7 +337,7 @@ class CaveGameTest {
     fun `relaxed steering drifts off target more slowly than sharp`() {
         fun drift(steering: Steering): Double {
             val profile = testProfile.copy(steering = steering)
-            val runner = WorkoutRunner(Library.workouts.first { it.name == "Steady 30" }, profile)
+            val runner = WorkoutRunner(format("Steady").workout(5, profile), profile)
             val game = CaveGame(kotlin.random.Random(1))
             val rower = FakeRower(watts = profile.wattsFor(Band.UT1))
             repeat((20 / dt).toInt()) {
@@ -378,7 +380,7 @@ class CaveGameTest {
 
     /** A game rowed steadily into its first piece, past the grace period, ready to feed. */
     private fun rowing(): Triple<CaveGame, WorkoutRunner, FakeRower> {
-        val runner = WorkoutRunner(Library.workouts.first { it.name == "Steady 30" }, testProfile)
+        val runner = WorkoutRunner(format("Steady").workout(5, testProfile), testProfile)
         val game = CaveGame(kotlin.random.Random(1))
         val rower = FakeRower(watts = testProfile.wattsFor(Band.UT1))
         repeat((15 / dt).toInt()) {

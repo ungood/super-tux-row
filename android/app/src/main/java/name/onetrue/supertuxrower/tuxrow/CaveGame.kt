@@ -1,6 +1,5 @@
-package name.onetrue.supertuxrower.game
+package name.onetrue.supertuxrower.tuxrow
 
-import name.onetrue.supertuxrower.model.Band
 import name.onetrue.supertuxrower.sensor.RowerSnapshot
 import name.onetrue.supertuxrower.workout.Effort
 import name.onetrue.supertuxrower.workout.Phase
@@ -273,7 +272,9 @@ class CaveGame(private val random: Random = Random.Default) {
             // Starting out, or after a pause, your power takes over gradually so a slow start doesn't sink him.
             val handover = if (holding) (1 - graceLeft / GRACE).coerceIn(0.0, 1.0) else 1.0
             val control = handover * handover
-            val climb = CLIMB * ((planned - neutral) + steering.response * (fraction - planned)) * control
+            // Above an open-topped band is as good as its top edge: you're not off target.
+            val judged = if (runner.openTop && target != null) min(fraction, target.ceiling) else fraction
+            val climb = CLIMB * ((planned - neutral) + steering.response * (judged - planned)) * control
             vy += (climb - vy) * min(1.0, dt * 5)
             val pull = if (here != null && (!effort.flat || grace)) PULL * (if (boosting) 4 else if (grace) 2 else 1) * (here.centre - y) else 0.0
             y += (vy + pull) * dt

@@ -1,4 +1,4 @@
-package name.onetrue.supertuxrower.game
+package name.onetrue.supertuxrower.tuxrow
 
 import kotlin.random.Random
 

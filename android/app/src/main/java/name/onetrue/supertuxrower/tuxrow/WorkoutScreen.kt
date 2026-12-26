@@ -1,4 +1,4 @@
-package name.onetrue.supertuxrower.ui
+package name.onetrue.supertuxrower.tuxrow
 
 import android.content.Context
 import android.util.Log
@@ -21,10 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.Slider
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -41,33 +37,46 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 import name.onetrue.supertuxrower.DebugCommands
 import name.onetrue.supertuxrower.NAV
-import name.onetrue.supertuxrower.game.CaveGame
-import name.onetrue.supertuxrower.game.Cue
-import name.onetrue.supertuxrower.game.CueGate
-import name.onetrue.supertuxrower.model.Band
 import name.onetrue.supertuxrower.model.Piece
 import name.onetrue.supertuxrower.model.describe
 import name.onetrue.supertuxrower.model.formatClock
 import name.onetrue.supertuxrower.model.formatSplit
 import name.onetrue.supertuxrower.model.penguinName
+import name.onetrue.supertuxrower.model.targetName
 import name.onetrue.supertuxrower.sensor.Rower
 import name.onetrue.supertuxrower.sensor.SimRowerSource
+import name.onetrue.supertuxrower.steer
+import name.onetrue.supertuxrower.tuxrow.CaveGame
+import name.onetrue.supertuxrower.tuxrow.Cue
+import name.onetrue.supertuxrower.tuxrow.CueGate
+import name.onetrue.supertuxrower.ui.Deep
+import name.onetrue.supertuxrower.ui.GameBar
+import name.onetrue.supertuxrower.ui.Ice
+import name.onetrue.supertuxrower.ui.IceBar
+import name.onetrue.supertuxrower.ui.Ink
+import name.onetrue.supertuxrower.ui.InkMuted
+import name.onetrue.supertuxrower.ui.Label
+import name.onetrue.supertuxrower.ui.PanelColor
+import name.onetrue.supertuxrower.ui.SettingsPanel
+import name.onetrue.supertuxrower.ui.Swatch
+import name.onetrue.supertuxrower.ui.color
+import name.onetrue.supertuxrower.ui.numbers
 import name.onetrue.supertuxrower.workout.Phase
 import name.onetrue.supertuxrower.workout.WorkoutRunner
 import name.onetrue.supertuxrower.workout.WorkoutView
-import kotlin.math.ceil
-import kotlin.math.roundToInt
 
 @Composable
 fun WorkoutScreen(
@@ -207,10 +216,6 @@ fun WorkoutScreen(
         onDone()
     }
 
-    val target = if (view.phase == Phase.REST) null else view.piece?.band
-    // The next piece's band shows on the gauge for the end of a rest: its last 15 seconds, or all
-    // of one that waits for you.
-    val upcoming = if (view.phase == Phase.REST && (view.restSeconds ?: 0.0) <= 15) view.nextPiece?.band else null
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Deep)) {
             if (compact) CompactOverlay(view, onExpand = { onCompactChange(false) })
@@ -229,7 +234,7 @@ fun WorkoutScreen(
                 Spacer(Modifier.weight(1f))
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                GameScene(game, { frame.longValue }, target, Modifier.fillMaxSize(), upcoming) { cue, key ->
+                GameScene(game, { frame.longValue }, runner::meter, Modifier.fillMaxSize()) { cue, key ->
                     // Big creatures are far off, so a little quieter.
                     if (gate.pass(cue, key, game.clock)) audio.play(cue, volume = if (cue in DISTANT) 0.6f else 0.8f)
                 }
@@ -242,7 +247,7 @@ fun WorkoutScreen(
                     }
                     paused -> {}
                     view.phase == Phase.DONE -> if (finished > 2.5) FinishCard(game, runner, cardAt) { leaving = true }
-                    view.phase == Phase.REST || view.phase == Phase.READY -> PhaseCard(view, cardAt)
+                    view.phase == Phase.READY -> ReadyCard(view, cardAt)
                     grace > 0 -> GraceCard(view, grace, cardAt)
                 }
                 if (paused && resumeIn == null && settingsOpen) {
@@ -274,35 +279,13 @@ fun WorkoutScreen(
     }
 }
 
-/**
- * What to do between pieces, over the cave: at the start, pull to begin; in a rest, how long is
- * left, that easy rowing or stopping is fine, and what's next, with a countdown at the end.
- */
+/** Before the first stroke, over the cave: pull to begin, and the first piece. */
 @Composable
-private fun PhaseCard(v: WorkoutView, modifier: Modifier) {
-    val next = if (v.phase == Phase.READY) v.piece else v.nextPiece
-    val seconds = v.restSeconds
-    val soon = seconds != null && seconds <= 5
-    GameCard(next?.band?.color(), modifier) {
-        when {
-            v.phase == Phase.READY -> {
-                Label("Ready")
-                Text("Pull to start", style = numbers(52))
-            }
-            soon -> {
-                Label("Get ready")
-                Text("${seconds!!.toInt() + 1}", style = numbers(96, FontWeight.Bold, next?.band?.color() ?: Ink))
-            }
-            else -> {
-                Label("Rest")
-                Text(v.restLeft ?: "", style = numbers(72, FontWeight.Bold))
-                Text(
-                    if (seconds == null) "Take your time, then pull to start the next piece." else "Row easy or stop and breathe.",
-                    color = InkMuted, fontSize = 20.sp, textAlign = TextAlign.Center,
-                )
-            }
-        }
-        next?.let {
+private fun ReadyCard(v: WorkoutView, modifier: Modifier) {
+    GameCard(v.piece?.band?.color(), modifier) {
+        Label("Ready")
+        Text("Pull to start", style = numbers(52))
+        v.piece?.let {
             Spacer(Modifier.height(4.dp))
             Label("Next")
             TargetLine(it)
@@ -376,28 +359,6 @@ private fun Score(game: CaveGame, frame: () -> Long, modifier: Modifier) {
         "Fish ${game.score}   ·   Streak ${game.combo}$combo   ·   Bonks ${game.bonks}   ·   ${game.depth.roundToInt()} m deep",
         modifier, color = Deep, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
     )
-}
-
-/** Points the simulated rower at whatever the workout is asking for. */
-internal fun steer(sim: SimRowerSource, runner: WorkoutRunner) {
-    val profile = runner.profile
-    val piece = runner.piece
-    when (runner.phase) {
-        Phase.READY -> {
-            sim.targetWatts = profile.twoKWatts * 0.55
-            sim.targetSpm = 20.0
-        }
-        Phase.WORK -> {
-            val band = piece?.band
-            sim.targetWatts = profile.twoKWatts * (band?.middle ?: 0.95)
-            sim.targetSpm = piece?.rate?.let { (it.first + it.last) / 2.0 } ?: (band?.typicalRate ?: 30).toDouble()
-        }
-        Phase.REST -> {
-            sim.targetWatts = profile.twoKWatts * 0.3
-            sim.targetSpm = 16.0
-        }
-        Phase.DONE -> {}
-    }
 }
 
 /** A small window-style button: a bar to minimize, a box to restore. */
@@ -484,7 +445,7 @@ private fun CompactOverlay(v: WorkoutView, onExpand: () -> Unit) {
             Phase.WORK -> {
                 Text("${v.pieceNumber}/${v.pieceCount}", style = numbers(24, color = InkMuted))
                 piece?.let { Swatch(it.band) }
-                Text(piece?.band?.penguinName() ?: "Free", style = numbers(26))
+                Text(piece?.targetName() ?: "Free", style = numbers(26))
                 Text(v.goalLeft, style = numbers(30))
             }
             Phase.REST -> {
@@ -502,19 +463,12 @@ private fun CompactOverlay(v: WorkoutView, onExpand: () -> Unit) {
 }
 
 @Composable
-internal fun Label(text: String) = Text(text.uppercase(), color = InkMuted, fontSize = 16.sp, letterSpacing = 2.sp)
-
-@Composable
-internal fun Swatch(band: Band?) =
-    Box(Modifier.size(22.dp).background(band?.color() ?: InkMuted, RoundedCornerShape(4.dp)))
-
-@Composable
 private fun TargetLine(piece: Piece) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Swatch(piece.band)
         Spacer(Modifier.width(12.dp))
         val rate = piece.rate?.let { " · rate ${it.first}–${it.last}" } ?: ""
-        Text("${piece.goal.describe()} · ${piece.band?.penguinName() ?: "Free"}$rate", style = numbers(28))
+        Text("${piece.goal.describe()} · ${piece.targetName()}$rate", style = numbers(28))
     }
 }
 

@@ -118,7 +118,7 @@ private fun Speaker(muted: Boolean, colour: Color, modifier: Modifier) {
 }
 
 /**
- * The difficulty settings, over the paused game. Changes apply to this workout; [onSave] keeps
+ * The smoothing and grace settings, over the paused game. Changes apply to this workout; [onSave] keeps
  * them on the profile too.
  */
 @Composable
@@ -140,7 +140,7 @@ fun SettingsPanel(
         Text("Settings", style = MaterialTheme.typography.headlineMedium, color = Ink)
         Text("Paused. These apply to this workout; save them to keep them for next time.", color = InkMuted, fontSize = 18.sp)
         SmoothingSlider(smoothing, onSmoothing, Modifier.fillMaxWidth())
-        DifficultySlider(battery, onBattery, Modifier.fillMaxWidth())
+        GraceSlider(battery, onBattery, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             var didSave by remember { mutableStateOf(false) }
             OutlinedButton({ onSave(); didSave = true }, enabled = !saved) {

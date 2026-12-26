@@ -1,5 +1,6 @@
 package name.onetrue.supertuxrower.ui
 
+import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -23,19 +25,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.roundToInt
 import name.onetrue.supertuxrower.R
-import name.onetrue.supertuxrower.bob.BobTools
 import name.onetrue.supertuxrower.bob.BobMode
-import name.onetrue.supertuxrower.model.Library
+import name.onetrue.supertuxrower.model.Band
+import name.onetrue.supertuxrower.model.Formats
+import name.onetrue.supertuxrower.model.Goal
 import name.onetrue.supertuxrower.model.Profile
 import name.onetrue.supertuxrower.model.Workout
 import name.onetrue.supertuxrower.model.estimatedSeconds
@@ -115,19 +124,49 @@ private fun ModeHeader(title: String, onBack: () -> Unit) {
     }
 }
 
-/** A game's modes: the workouts. */
+/** A game's modes: a length, then a format built for it. The length is remembered between visits. */
 @Composable
 fun WorkoutsScreen(title: String, profile: Profile, onBack: () -> Unit, onPick: (Workout) -> Unit) {
+    val settings = LocalContext.current.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    var minutes by remember { mutableIntStateOf(settings.getInt(WORKOUT_MINUTES, Formats.DEFAULT_LENGTH)) }
+    val formats = remember(minutes, profile) { Formats.all.filter { it.fits(minutes) }.map { it to it.workout(minutes, profile) } }
     Column(Modifier.fillMaxSize().background(Deep).padding(48.dp)) {
         ModeHeader(title, onBack)
+        Spacer(Modifier.height(32.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("How long?", style = MaterialTheme.typography.headlineSmall, color = InkMuted)
+            Spacer(Modifier.width(8.dp))
+            Formats.LENGTHS.forEach { m ->
+                LengthChip(m, selected = m == minutes) {
+                    minutes = m
+                    settings.edit().putInt(WORKOUT_MINUTES, m).apply()
+                }
+            }
+            Text("min", style = MaterialTheme.typography.headlineSmall, color = InkMuted)
+        }
         Spacer(Modifier.height(32.dp))
         LazyVerticalGrid(
             columns = GridCells.Adaptive(420.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            items(Library.workouts, key = { it.name }) { workout -> WorkoutCard(workout, profile) { onPick(workout) } }
+            items(formats, key = { it.first.name }) { (format, workout) -> WorkoutCard(format.name, workout, profile) { onPick(workout) } }
         }
+    }
+}
+
+private const val WORKOUT_MINUTES = "workoutMinutes"
+
+/** Big enough to hit from the seat. */
+@Composable
+private fun LengthChip(minutes: Int, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(88.dp, 64.dp).clip(RoundedCornerShape(14.dp))
+            .background(if (selected) Accent else PanelColor)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("$minutes", style = numbers(28, FontWeight.Bold, if (selected) Deep else Ink))
     }
 }
 
@@ -159,17 +198,18 @@ fun BobModesScreen(upload: Double, onBack: () -> Unit, onPick: (BobMode) -> Unit
 }
 
 @Composable
-private fun WorkoutCard(workout: Workout, profile: Profile, onClick: () -> Unit) {
+private fun WorkoutCard(title: String, workout: Workout, profile: Profile, onClick: () -> Unit) {
     val total = workout.pieces.sumOf { it.estimatedSeconds(profile) + it.rest.estimatedSeconds() }
+    val estimated = workout.pieces.any { it.goal !is Goal.Time }
     Card(
         Modifier.height(170.dp).clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = PanelColor),
     ) {
         Column(Modifier.fillMaxSize().padding(24.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(workout.name, style = MaterialTheme.typography.headlineMedium, color = Ink)
+                Text(title, style = MaterialTheme.typography.headlineMedium, color = Ink)
                 Spacer(Modifier.weight(1f))
-                Text("~${formatClock(total)}", style = numbers(18, color = InkMuted))
+                Text((if (estimated) "~" else "") + formatClock(total), style = numbers(18, color = InkMuted))
             }
             Text(workout.notation, color = InkMuted, style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.weight(1f))
@@ -184,7 +224,11 @@ private fun BandStrip(workout: Workout, profile: Profile) {
     Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(4.dp))) {
         workout.pieces.forEach { piece ->
             val work = piece.estimatedSeconds(profile).toFloat()
-            Box(Modifier.weight(work).height(14.dp).background(piece.band?.color() ?: InkMuted))
+            val colour = piece.band?.color() ?: InkMuted
+            // An open-topped band fades up into the hotter ones above it.
+            val above = piece.band?.takeIf { piece.openTop }?.let { Band.entries.getOrNull(it.ordinal + 1) }
+            val fill = Modifier.weight(work).height(14.dp)
+            Box(if (above != null) fill.background(Brush.verticalGradient(listOf(above.color(), colour))) else fill.background(colour))
             val rest = piece.rest.estimatedSeconds().toFloat()
             if (rest > 0) Box(Modifier.weight(rest).height(14.dp).background(Color(0xFF26324A)))
         }

@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.sp
 import name.onetrue.supertuxrower.model.describe
 import name.onetrue.supertuxrower.model.formatClock
 import name.onetrue.supertuxrower.model.formatSplit
-import name.onetrue.supertuxrower.model.penguinName
+import name.onetrue.supertuxrower.model.targetName
 import name.onetrue.supertuxrower.workout.WorkoutRunner
 import kotlin.math.roundToInt
 
@@ -63,7 +63,7 @@ fun SummaryScreen(runner: WorkoutRunner, onDone: () -> Unit) {
                     Box(Modifier.size(20.dp).background(r.piece.band?.color() ?: InkMuted, RoundedCornerShape(4.dp)))
                     Spacer(Modifier.width(16.dp))
                     Text(r.piece.tag.label, Modifier.width(140.dp), color = InkMuted)
-                    Text("${r.piece.goal.describe()} · ${r.piece.band?.penguinName() ?: "Free"}", Modifier.weight(1f), style = numbers(22))
+                    Text("${r.piece.goal.describe()} · ${r.piece.targetName()}", Modifier.weight(1f), style = numbers(22))
                     Text(formatClock(r.seconds), Modifier.width(110.dp), style = numbers(22))
                     Text("${r.distance.roundToInt()} m", Modifier.width(120.dp), style = numbers(22))
                     Text(formatSplit(if (r.seconds > 0) r.distance / r.seconds else 0.0), Modifier.width(130.dp), style = numbers(22))

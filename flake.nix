@@ -34,8 +34,33 @@
             includeNDK = false;
           };
           androidHome = "${android.androidsdk}/libexec/android-sdk";
+          # An emulator and a system image for trying the app off the tablet, in its own shell
+          # (`nix develop .#emulator`) since the image is a large download.
+          emulated = pkgs.androidenv.composeAndroidPackages {
+            platformVersions = [ "35" ];
+            buildToolsVersions = [ buildToolsVersion ];
+            includeEmulator = true;
+            includeSystemImages = true;
+            systemImageTypes = [ "google_apis" ];
+            abiVersions = [ (if system == "aarch64-linux" then "arm64-v8a" else "x86_64") ];
+            includeNDK = false;
+          };
+          emulatedHome = "${emulated.androidsdk}/libexec/android-sdk";
         in
         {
+          emulator = pkgs.mkShell {
+            packages = [
+              pkgs.just
+              pkgs.android-tools
+              emulated.androidsdk
+              pkgs.gradle
+              pkgs.jdk17
+            ];
+            ANDROID_HOME = emulatedHome;
+            ANDROID_SDK_ROOT = emulatedHome;
+            JAVA_HOME = pkgs.jdk17.home;
+            GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${emulatedHome}/build-tools/${buildToolsVersion}/aapt2";
+          };
           default = pkgs.mkShell {
             packages = [
               # For the protocol tools in tools/.

@@ -91,7 +91,7 @@ class WorkoutRunner(val workout: Workout, val profile: Profile) {
         private set
     var distance = 0.0
         private set
-    /** While paused the clock stops, and anything rowed (or coasted) doesn't count. */
+    /** While paused the clock stops, anything rowed (or coasted) doesn't count, and the meter and battery hold still. */
     var paused = false
 
     /** Your power and the battery, judged against the piece's band; the games and the meter read it. */
@@ -106,8 +106,6 @@ class WorkoutRunner(val workout: Workout, val profile: Profile) {
     val piece: Piece? get() = workout.pieces.getOrNull(index)
 
     fun update(dt: Double, s: RowerSnapshot) {
-        // Even paused, so the meter keeps showing what you're doing.
-        effort.update(dt, s.smoothWatts, target, phase == Phase.WORK)
         if (paused) {
             last?.let {
                 val coasted = s.distance - it.distance
@@ -119,6 +117,7 @@ class WorkoutRunner(val workout: Workout, val profile: Profile) {
             return
         }
         last = s
+        effort.update(dt, s.smoothWatts, target, phase == Phase.WORK, openTop)
         val stroke = seenStrokes >= 0 && s.strokes > seenStrokes
         seenStrokes = s.strokes
 
@@ -177,8 +176,8 @@ class WorkoutRunner(val workout: Workout, val profile: Profile) {
     }
 
     fun onTarget(piece: Piece, s: RowerSnapshot): Boolean {
-        val band = piece.band ?: return false
-        if (effort.band != band) return false
+        // The same judgement as the meter and the battery, so time in band never disagrees with them.
+        if (piece.band == null || !effort.inBand) return false
         val rate = piece.rate ?: return true
         return s.spm.roundToInt() in rate
     }
@@ -186,13 +185,18 @@ class WorkoutRunner(val workout: Workout, val profile: Profile) {
     /** The band to hold now: the piece's target while working, otherwise none. */
     val target: Band? get() = if (phase == Phase.WORK) piece?.band else null
 
-    /** The band of the next piece with a target, for lining up before it starts. */
+    /** Whether rowing above [target] counts as in it. */
+    val openTop: Boolean get() = phase == Phase.WORK && piece?.openTop == true
+
+    /**
+     * The next band to row in, once it's [UPCOMING_SECONDS] away or less, so you can get ready for
+     * it; null while it's further off, or if it's the one you're in.
+     */
     val upcoming: Band?
-        get() = when (phase) {
-            Phase.READY -> piece?.band
-            Phase.REST -> workout.pieces.getOrNull(index + 1)?.band
-            else -> null
-        }
+        get() = bandAhead(UPCOMING_SECONDS, last?.speed ?: 0.0)?.takeIf { it != target }
+
+    /** The power meter as every game shows it. */
+    fun meter(): PowerMeter = effort.meter(target, openTop, upcoming, resting = phase != Phase.WORK)
 
     /**
      * The target band [seconds] from now, or null if there won't be one (rest, a piece without a
@@ -369,8 +373,10 @@ class WorkoutRunner(val workout: Workout, val profile: Profile) {
         Goal.Open -> "0:00"
     }
 
-    private companion object {
+    companion object {
         /** A guess at how long someone rests when it's up to them. */
-        const val UNTIL_READY_SECONDS = 5.0
+        private const val UNTIL_READY_SECONDS = 5.0
+        /** How far ahead the meter shows the band coming up. */
+        const val UPCOMING_SECONDS = 10.0
     }
 }

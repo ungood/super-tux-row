@@ -1,4 +1,4 @@
-package name.onetrue.supertuxrower.game
+package name.onetrue.supertuxrower.tuxrow
 
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

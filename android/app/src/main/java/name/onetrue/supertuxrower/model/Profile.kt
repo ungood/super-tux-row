@@ -14,7 +14,7 @@ data class Profile(
     val steering: Steering = Steering.STEADY,
     /** Seconds your power is averaged over to judge the band, from 3 (sharp) to 30 (forgiving); see `Effort`. */
     val smoothing: Double = 10.0,
-    /** Difficulty: seconds out of the band that empty a full `Effort` battery, from 3 to 15. */
+    /** Grace: seconds out of the band that empty a full `Effort` battery, from 3 to 15. */
     val battery: Double = 5.0,
 ) {
     val twoKWatts: Double get() = Rowing.watts(2000.0 / twoKSeconds)

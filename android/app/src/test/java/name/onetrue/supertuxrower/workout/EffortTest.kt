@@ -27,6 +27,22 @@ class EffortTest {
     }
 
     @Test
+    fun `above an open-topped band counts as in it`() {
+        val launch = testProfile.wattsFor(Band.AN)
+        val closed = Effort(testProfile)
+        repeat(100) { closed.update(0.1, launch, Band.AT, true) }
+        assertFalse(closed.inBand)
+        assertTrue(closed.battery < 0.5)
+        val open = Effort(testProfile)
+        repeat(100) { open.update(0.1, launch, Band.AT, true, openTop = true) }
+        assertTrue(open.inBand)
+        assertEquals(1.0, open.battery, 1e-9)
+        // Below it still doesn't.
+        repeat(300) { open.update(0.1, drift, Band.AT, true, openTop = true) }
+        assertFalse(open.inBand)
+    }
+
+    @Test
     fun `the instant marker follows each stroke`() {
         val effort = Effort(testProfile, window = 30.0)
         effort.row(surge, 1.0)
@@ -114,5 +130,35 @@ class EffortTest {
         assertEquals(1.0, effort.battery, 1e-9)
         effort.row(drift, 0.1, target = Band.AT)
         assertTrue(effort.battery > 0.95)
+    }
+
+    @Test
+    fun `inside the band's edges, where the meter shows it, counts as in it`() {
+        // Just over the floor: the band's hysteresis used to keep this out while the meter showed it in.
+        val effort = Effort(testProfile, window = 3.0)
+        effort.row(testProfile.twoKWatts * (Band.TR.floor + 0.01), 15.0)
+        assertTrue(effort.inBand)
+        assertEquals(1.0, effort.battery, 1e-9)
+        // Once in, a little under the floor still counts.
+        effort.row(testProfile.twoKWatts * (Band.TR.floor - 0.02), 10.0)
+        assertTrue(effort.inBand)
+    }
+
+    @Test
+    fun `outside a piece the average follows quickly, whatever the smoothing`() {
+        val effort = Effort(testProfile, window = 30.0)
+        effort.row(drift, 30.0, target = null, working = false)
+        effort.row(surge, 3.0, target = null, working = false)
+        assertEquals(surge, effort.average, surge * 0.1)
+    }
+
+    @Test
+    fun `stopping in a rest brings the average to nothing within seconds, whatever the smoothing`() {
+        // Settled above the bottom band in the rest, the average used to fall over the full window.
+        val effort = Effort(testProfile, window = 30.0)
+        effort.row(surge, 15.0)
+        effort.row(drift, 5.0, target = null, working = false)
+        effort.row(0.0, 5.0, target = null, working = false)
+        assertEquals(0.0, effort.averagePosition, 0.05)
     }
 }

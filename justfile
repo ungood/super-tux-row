@@ -69,7 +69,7 @@ logs: _tablet
 nav: _tablet
     {{adb}} logcat -s Nav:I
 
-# Send a debug build a command, e.g. `just do workout 8x500m` (list: `just do help`); see `just nav`
+# Send a debug build a command, e.g. `just do workout surges 20` (list: `just do help`); see `just nav`
 [group('tablet')]
 do +cmd: _tablet
     {{adb}} shell am broadcast -a {{package}}.DEBUG --es cmd "'{{cmd}}'" > /dev/null
