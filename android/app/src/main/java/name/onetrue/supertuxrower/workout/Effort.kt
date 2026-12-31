@@ -118,6 +118,15 @@ class Effort(private val profile: Profile, var window: Double = DEFAULT_WINDOW) 
         }
     }
 
+    /** Coming back from a pause: a full battery, and the average quick to catch up, as at a new band. */
+    fun resume() {
+        battery = 1.0
+        flat = false
+        catchingUp = true
+        inFor = 0.0
+        backFor = 0.0
+    }
+
     private fun near(target: Band?, watts: Double): Boolean {
         val fraction = profile.fraction(watts)
         return when {

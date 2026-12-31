@@ -71,24 +71,27 @@ install a text-to-speech engine on the tablet; see [docs/tablet.md](docs/tablet.
 
 **Row to a video** runs a workout while you watch YouTube in
 [SmartTube](https://github.com/yuliskov/SmartTube), an ad-free player (or any app that opens
-YouTube links). A strip across the top of the video shows the workout, your split and rate, and
-media volume, since the tablet has no volume buttons; Tux Row 2D's power ladder runs down the
-left. The video plays while the power meter's battery has charge (below), and rests leave it
-playing. Stop rowing and the workout clock waits for your next pull too. The overlay needs
+YouTube links). The games' top bar runs across the video, with media volume, since the tablet has
+no volume buttons, and the power meter runs down the left. The video plays while the power
+meter's battery has charge (below), and rests leave it playing. Stop rowing in a piece and the
+video and the workout clock wait for you, and the battery holds; row in the band again and it
+plays, with the battery full. The overlay needs
 permission to draw over other apps, which `just install` grants.
 
 **The power meter** is the same in all three games. A small pointer follows each stroke; the big
 one is your power averaged over the profile's **smoothing** (3 s, sharp, to 30 s, forgiving;
 there's a slider in each game too), and it's what judges the band. A trail between them shows
 which way you're pulling the average. When you're getting into a band, at the start of a piece or
-after a lapse, the average follows quickly whatever the smoothing. The target band is a
+after a lapse, the average glides there over 3 s whatever the smoothing, and while your power
+is in the band and the average is on its way, you count as in it. The band coming up is outlined
+10 s ahead, and between pieces the ladder greys out. The target band is a
 **battery**: it glows full at the start of each band, fades as you spend time out of it (5 s
 empties it; the profile's grace setting sets 3–15 s) and refills at half that rate in it. Flat, its
 outline blinks and it costs you: the video pauses, Tux loses the pull that keeps him off the walls, and Bob's
 on-pace bonus stops, until you've settled back in the band.
 
-**Stats** sit under the game (split, watts, stroke rate, distance, time, calories and time in
-band) and fold away to a single strip. You get a summary at the end.
+**The top bar** is the same in all three games too: the piece and what's left of it (or the rest
+and what's next), then split, stroke rate, time in band and time. You get a summary at the end.
 
 ## Screens
 

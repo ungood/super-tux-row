@@ -91,8 +91,15 @@ class WorkoutRunner(val workout: Workout, val profile: Profile) {
         private set
     var distance = 0.0
         private set
-    /** While paused the clock stops, anything rowed (or coasted) doesn't count, and the meter and battery hold still. */
+    /**
+     * While paused the clock stops, anything rowed (or coasted) doesn't count, and the meter and
+     * battery hold still; coming back, the battery is full again.
+     */
     var paused = false
+        set(value) {
+            if (field && !value) effort.resume()
+            field = value
+        }
 
     /** Your power and the battery, judged against the piece's band; the games and the meter read it. */
     val effort = Effort(profile, profile.smoothing)

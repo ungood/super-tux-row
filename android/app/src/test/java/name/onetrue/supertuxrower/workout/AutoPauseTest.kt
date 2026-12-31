@@ -5,6 +5,7 @@ import name.onetrue.supertuxrower.capture
 import name.onetrue.supertuxrower.model.Band
 import name.onetrue.supertuxrower.model.Goal
 import name.onetrue.supertuxrower.model.Piece
+import name.onetrue.supertuxrower.model.Profile
 import name.onetrue.supertuxrower.model.Rest
 import name.onetrue.supertuxrower.model.Workout
 import name.onetrue.supertuxrower.sensor.Rower
@@ -30,8 +31,8 @@ class AutoPauseTest {
      * Steps the runner the way the watch service does, collecting the commands sent. The fake
      * rower's speed is steady, so the flywheel's surge with each drive is added here.
      */
-    private class Session(workout: Workout) {
-        val runner = WorkoutRunner(workout, testProfile.copy(smoothing = 3.0))
+    private class Session(workout: Workout, profile: Profile = testProfile.copy(smoothing = 3.0)) {
+        val runner = WorkoutRunner(workout, profile)
         val auto = AutoPause()
         val sent = mutableListOf<VideoCommand>()
         private var t = 0.0
@@ -103,6 +104,26 @@ class AutoPauseTest {
         session.row(rower, 60.0)
         assertEquals(elapsed, session.runner.elapsed, 1e-9)
         assertEquals(Phase.WORK, session.runner.phase)
+    }
+
+    @Test
+    fun `stopping in a piece pauses the video, and the next pull plays it`() {
+        // Forgiving settings: the battery would outlast the wait before you count as stopped.
+        val session = Session(workout, testProfile.copy(smoothing = 20.0, battery = 15.0))
+        val rower = FakeRower(watts = surge)
+        session.row(rower, 15.0)
+        rower.watts = 0.0
+        session.row(rower, 7.0)
+        assertTrue(session.auto.stopped)
+        assertEquals(listOf(VideoCommand.PAUSE), session.sent)
+        // Stopped, the battery holds, so it doesn't flatten and leave you to recharge it after.
+        val battery = session.runner.effort.battery
+        session.row(rower, 20.0)
+        assertEquals(battery, session.runner.effort.battery, 0.0)
+        // Back from the pause with a full battery, so getting back into the band doesn't pause it again.
+        rower.watts = surge
+        session.row(rower, 15.0)
+        assertEquals(listOf(VideoCommand.PAUSE, VideoCommand.PLAY), session.sent)
     }
 
     @Test

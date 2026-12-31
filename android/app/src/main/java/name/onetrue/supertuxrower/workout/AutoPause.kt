@@ -6,9 +6,11 @@ enum class VideoCommand { PLAY, PAUSE }
 /**
  * Decides when a video and the workout clock wait for you.
  *
- * The video plays while the [Effort] battery has charge: out of the band too long and it
- * pauses, settled back in and it plays. Rests leave it playing; stopping is what they're for. The
- * end pauses it once, for the stats.
+ * The video plays while the [Effort] battery has charge and you're rowing: out of the band too
+ * long, or [stopped], and it pauses; rowing in the band again, and it plays. Stopped,
+ * the workout is paused, which holds the battery still, so stopping has to pause the video
+ * itself. Rests leave it playing; stopping is what they're for. The end pauses it once, for the
+ * stats.
  *
  * The clock stops only when you stop rowing, judged by pulls: the flywheel speeding up, not the
  * S4's stroke events. Once you let go, the S4 keeps reporting a stroke about every 6 s while the
@@ -21,7 +23,7 @@ class AutoPause(private val stopAfter: Double = STOP_AFTER) {
     /** You've stopped rowing, so the workout clock waits for your next pull. */
     var stopped = false
         private set
-    /** We paused the video because the battery ran flat. */
+    /** We paused the video, because the battery ran flat or you stopped. */
     var videoPaused = false
         private set
     private var lowest = Double.MAX_VALUE
@@ -46,11 +48,11 @@ class AutoPause(private val stopAfter: Double = STOP_AFTER) {
                 videoPaused = true
                 VideoCommand.PAUSE
             }
-            videoPaused && (!working || !effort.flat) -> {
+            videoPaused && (!working || !effort.flat && !stopped && effort.counts) -> {
                 videoPaused = false
                 VideoCommand.PLAY
             }
-            !videoPaused && working && effort.flat -> {
+            !videoPaused && working && (effort.flat || stopped) -> {
                 videoPaused = true
                 VideoCommand.PAUSE
             }
